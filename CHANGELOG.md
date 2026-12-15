@@ -1,0 +1,17 @@
+# Changelog
+
+All notable changes to **BlueFalcon Server Xray** are documented here.
+
+## [v1.1] - 2026-12-15
+### Added
+- Standalone `BlueFalcon Server Xray` module (`/opt/bluefalcon/xray`, shortcut `bf-xray`) wrapping official upstream **3X-UI (MHSanaei)**.
+- Upfront one-time configuration in `install.sh` (Port `2053`, Username `admin`, Password `admin`, Base Path `bluefalcon`, optional Domain SSL, and optional Default Inbounds toggle OFF by default).
+- Parallel TLS 1.3 + HTTP/2 latency benchmark (`core/sni_probe.py`) across the 10 Sanaei Reality SNI candidates with `www.amazon.com:443` fallback.
+- Local 3X-UI API provisioner (`core/provision.py`) for pre-tuned **Reality** (`VLESS + xtls-rprx-vision`, `x25519` + `mldsa65`, TCP `443`) and **Hysteria2** (native `hysteria` v2 + Salamander obfs, random free UDP port), bulk initial users (`User1..User5`, `100 GB`, `30d`), and `{{INBOUND}}` remark template.
+- Cross-tool TCP/UDP port-conflict checker & free port selector (`core/ports.py`) and read-only `/etc/x-ui/x-ui.db` inspector (`core/xui_db.py`).
+- Interactive CLI (`bf-xray`) and drop-in BlueFalcon Web Panel plugin (`panel_plugin/`) with live Inbounds overview, SNI benchmark, Settings/SSL controls, and `Open 3X-UI Panel ↗` launcher.
+- Automated unit & Web Panel integration test suite (`tests/test_xray_plugin.py`).
+
+## [v1.0] - 2026-12-15
+### Added
+- Initial repository bootstrap for BlueFalcon Server Xray.

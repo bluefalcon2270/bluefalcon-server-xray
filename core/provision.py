@@ -1,0 +1,497 @@
+"""Auto-provision Reality (VLESS+Vision) & Hysteria2 (+Salamander) inbounds via 3X-UI's local API."""
+
+from __future__ import annotations
+
+import argparse
+import http.cookiejar
+import json
+import os
+import re
+import secrets
+import shutil
+import ssl
+import subprocess
+import sys
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+import uuid
+from pathlib import Path
+from typing import Any
+
+from .ports import check_port_conflict, pick_random_free_tcp_port, pick_random_free_udp_port
+from .sni_probe import FALLBACK_SNI, pick_best_sni
+from .xui_db import DEFAULT_XUI_DB, apply_remark_model_inbound_only, read_xui_settings
+
+MODULE_DIR = Path(__file__).resolve().parent.parent
+SELF_CERT_DIR = MODULE_DIR / "certs"
+
+
+def _find_xray_binary() -> str | None:
+    bin_dir = Path("/usr/local/x-ui/bin")
+    if bin_dir.is_dir():
+        for cand in sorted(bin_dir.glob("xray-linux-*")):
+            if os.access(cand, os.X_OK):
+                return str(cand)
+    return shutil.which("xray")
+
+
+def _generate_reality_keys() -> dict[str, str]:
+    """Generate fresh x25519 (and optional post-quantum mldsa65) keys via installed Xray binary."""
+    xray_bin = _find_xray_binary()
+    priv = ""
+    pub = ""
+    pq_seed = ""
+    pq_verify = ""
+
+    if xray_bin:
+        try:
+            res = subprocess.run(
+                [xray_bin, "x25519"], capture_output=True, text=True, timeout=5, check=False
+            )
+            for line in (res.stdout or "").splitlines():
+                low = line.lower()
+                if "private" in low and ":" in line:
+                    priv = line.split(":", 1)[1].strip()
+                elif ("public" in low or "password" in low) and ":" in line:
+                    pub = line.split(":", 1)[1].strip()
+        except Exception:  # noqa: BLE001
+            pass
+
+        try:
+            res_pq = subprocess.run(
+                [xray_bin, "mldsa65"], capture_output=True, text=True, timeout=5, check=False
+            )
+            if res_pq.returncode == 0:
+                for line in (res_pq.stdout or "").splitlines():
+                    low = line.lower()
+                    if "seed" in low and ":" in line:
+                        pq_seed = line.split(":", 1)[1].strip()
+                    elif "verify" in low and ":" in line:
+                        pq_verify = line.split(":", 1)[1].strip()
+        except Exception:  # noqa: BLE001
+            pass
+
+    return {
+        "private_key": priv,
+        "public_key": pub,
+        "mldsa65_seed": pq_seed,
+        "mldsa65_verify": pq_verify,
+        "short_id": secrets.token_hex(4),
+        "spider_x": "/" + secrets.token_hex(8),
+    }
+
+
+def _ensure_hysteria_certs(xui_settings: dict[str, Any]) -> tuple[str, str]:
+    """Use 3X-UI's Let's Encrypt cert if configured; otherwise generate a clean self-signed TLS cert."""
+    cert = xui_settings.get("cert_file") or ""
+    key = xui_settings.get("key_file") or ""
+    if cert and key and Path(cert).is_file() and Path(key).is_file():
+        return cert, key
+
+    SELF_CERT_DIR.mkdir(parents=True, exist_ok=True)
+    self_crt = SELF_CERT_DIR / "hysteria-selfsigned.crt"
+    self_key = SELF_CERT_DIR / "hysteria-selfsigned.key"
+    if not (self_crt.is_file() and self_key.is_file()):
+        subprocess.run(
+            [
+                "openssl",
+                "req",
+                "-x509",
+                "-newkey",
+                "ec",
+                "-pkeyopt",
+                "ec_paramgen_curve:prime256v1",
+                "-keyout",
+                str(self_key),
+                "-out",
+                str(self_crt),
+                "-days",
+                "3650",
+                "-nodes",
+                "-subj",
+                "/CN=bing.com",
+            ],
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            check=False,
+        )
+        try:
+            os.chmod(self_key, 0o600)
+        except OSError:
+            pass
+    return str(self_crt), str(self_key)
+
+
+def _build_clients_list(
+    protocol: str,
+    prefix: str,
+    count: int,
+    traffic_gb: int,
+    exp_days: int,
+    tag_suffix: str,
+) -> list[dict[str, Any]]:
+    now_ms = int(time.time() * 1000)
+    expiry_ms = now_ms + (exp_days * 86400 * 1000) if exp_days > 0 else 0
+    total_bytes = traffic_gb * 1024 * 1024 * 1024 if traffic_gb > 0 else 0
+    clients: list[dict[str, Any]] = []
+    for i in range(1, max(1, count) + 1):
+        # 3X-UI requires client emails to be unique across all inbounds
+        email = f"{prefix}{i}" if tag_suffix == "" else f"{prefix}{i}_{tag_suffix}"
+        if protocol == "vless":
+            clients.append(
+                {
+                    "id": str(uuid.uuid4()),
+                    "flow": "xtls-rprx-vision",
+                    "email": email,
+                    "limitIp": 0,
+                    "totalGB": total_bytes,
+                    "expiryTime": expiry_ms,
+                    "enable": True,
+                    "tgId": "",
+                    "subId": secrets.token_hex(8),
+                    "comment": "",
+                    "reset": 0,
+                }
+            )
+        else:
+            clients.append(
+                {
+                    "auth": secrets.token_hex(8),
+                    "email": email,
+                    "limitIp": 0,
+                    "totalGB": total_bytes,
+                    "expiryTime": expiry_ms,
+                    "enable": True,
+                    "tgId": "",
+                    "subId": secrets.token_hex(8),
+                    "comment": "",
+                    "reset": 0,
+                }
+            )
+    return clients
+
+
+def build_reality_inbound_payload(
+    port: int,
+    sni_target: str,
+    keys: dict[str, str],
+    prefix: str = "User",
+    count: int = 5,
+    traffic_gb: int = 100,
+    exp_days: int = 30,
+) -> dict[str, Any]:
+    sni_host = sni_target.split(":")[0].strip() or "www.amazon.com"
+    dest = sni_target if ":" in sni_target else f"{sni_host}:443"
+    clients = _build_clients_list("vless", prefix, count, traffic_gb, exp_days, "")
+
+    reality_settings: dict[str, Any] = {
+        "show": False,
+        "xver": 0,
+        "dest": dest,
+        "target": dest,
+        "serverNames": [sni_host],
+        "privateKey": keys["private_key"],
+        "minClientVer": "",
+        "maxClientVer": "",
+        "maxTimediff": 0,
+        "shortIds": [keys["short_id"]],
+        "settings": {
+            "publicKey": keys["public_key"],
+            "fingerprint": "chrome",
+            "serverName": "",
+            "spiderX": keys["spider_x"],
+        },
+    }
+    if keys.get("mldsa65_seed") and keys.get("mldsa65_verify"):
+        reality_settings["mldsa65Seed"] = keys["mldsa65_seed"]
+        reality_settings["settings"]["mldsa65Verify"] = keys["mldsa65_verify"]
+
+    return {
+        "up": 0,
+        "down": 0,
+        "total": 0,
+        "remark": "Reality",
+        "enable": True,
+        "expiryTime": 0,
+        "listen": "",
+        "port": int(port),
+        "protocol": "vless",
+        "settings": json.dumps(
+            {
+                "clients": clients,
+                "decryption": "none",
+                "fallbacks": [],
+            }
+        ),
+        "streamSettings": json.dumps(
+            {
+                "network": "tcp",
+                "security": "reality",
+                "externalProxy": [],
+                "realitySettings": reality_settings,
+                "tcpSettings": {
+                    "acceptProxyProtocol": False,
+                    "header": {"type": "none"},
+                },
+            }
+        ),
+        "sniffing": json.dumps(
+            {
+                "enabled": True,
+                "destOverride": ["http", "tls", "quic", "fakedns"],
+                "metadataOnly": False,
+                "routeOnly": False,
+            }
+        ),
+    }
+
+
+def build_hysteria2_inbound_payload(
+    port: int,
+    cert_file: str,
+    key_file: str,
+    prefix: str = "User",
+    count: int = 5,
+    traffic_gb: int = 100,
+    exp_days: int = 30,
+) -> dict[str, Any]:
+    clients = _build_clients_list("hysteria", prefix, count, traffic_gb, exp_days, "hy2")
+    obfs_pw = secrets.token_hex(8)
+    return {
+        "up": 0,
+        "down": 0,
+        "total": 0,
+        "remark": "Hysteria2",
+        "enable": True,
+        "expiryTime": 0,
+        "listen": "",
+        "port": int(port),
+        "protocol": "hysteria",
+        "settings": json.dumps(
+            {
+                "version": 2,
+                "clients": clients,
+            }
+        ),
+        "streamSettings": json.dumps(
+            {
+                "network": "hysteria",
+                "security": "tls",
+                "externalProxy": [],
+                "tlsSettings": {
+                    "serverName": "",
+                    "minVersion": "1.2",
+                    "maxVersion": "1.3",
+                    "cipherSuites": "",
+                    "rejectUnknownSni": False,
+                    "verifyPeerCertInNames": [],
+                    "disableSystemRoot": False,
+                    "enableSessionResumption": False,
+                    "certificates": [
+                        {
+                            "certificateFile": cert_file,
+                            "keyFile": key_file,
+                            "ocspStapling": 3600,
+                            "oneTimeLoading": False,
+                            "usage": "encipherment",
+                            "buildChain": False,
+                        }
+                    ],
+                    "alpn": ["h3"],
+                    "settings": {
+                        "allowInsecure": True,
+                        "fingerprint": "",
+                        "echConfigList": "",
+                    },
+                },
+                "hysteriaSettings": {
+                    "version": 2,
+                    "udpIdleTimeout": 60,
+                },
+                "finalmask": {
+                    "udp": [
+                        {
+                            "type": "salamander",
+                            "settings": {"password": obfs_pw},
+                        }
+                    ]
+                },
+            }
+        ),
+        "sniffing": json.dumps(
+            {
+                "enabled": True,
+                "destOverride": ["http", "tls", "quic", "fakedns"],
+                "metadataOnly": False,
+                "routeOnly": False,
+            }
+        ),
+    }
+
+
+def _open_xui_session(
+    port: int, base_path: str, username: str, password: str, use_https: bool
+) -> tuple[urllib.request.OpenerDirector, str]:
+    cj = http.cookiejar.CookieJar()
+    ctx = ssl.create_default_context()
+    ctx.check_hostname = False
+    ctx.verify_mode = ssl.CERT_NONE
+    opener = urllib.request.build_opener(
+        urllib.request.ProxyHandler({}),
+        urllib.request.HTTPCookieProcessor(cj),
+        urllib.request.HTTPSHandler(context=ctx),
+    )
+
+    clean_path = base_path.strip("/")
+    prefix_path = f"/{clean_path}" if clean_path else ""
+    schemes = ["https", "http"] if use_https else ["http", "https"]
+
+    last_err = ""
+    for _ in range(10):
+        for scheme in schemes:
+            root = f"{scheme}://127.0.0.1:{port}{prefix_path}"
+            try:
+                body = urllib.parse.urlencode(
+                    {"username": username, "password": password}
+                ).encode("utf-8")
+                req = urllib.request.Request(
+                    f"{root}/login",
+                    data=body,
+                    headers={"Content-Type": "application/x-www-form-urlencoded"},
+                )
+                with opener.open(req, timeout=5) as resp:
+                    payload = json.loads(resp.read().decode("utf-8", errors="ignore"))
+                    if payload.get("success"):
+                        return opener, root
+                    last_err = str(payload.get("msg") or "Login rejected")
+            except Exception as exc:  # noqa: BLE001
+                last_err = str(exc)
+        time.sleep(1.0)
+    raise RuntimeError(f"Could not authenticate with local 3X-UI API: {last_err}")
+
+
+def _post_add_inbound(opener: urllib.request.OpenerDirector, root: str, payload: dict[str, Any]) -> tuple[bool, str]:
+    body = json.dumps(payload).encode("utf-8")
+    req = urllib.request.Request(
+        f"{root}/panel/api/inbounds/add",
+        data=body,
+        headers={"Content-Type": "application/json"},
+    )
+    try:
+        with opener.open(req, timeout=8) as resp:
+            data = json.loads(resp.read().decode("utf-8", errors="ignore"))
+            if data.get("success"):
+                return True, str(data.get("msg") or "Created")
+            return False, str(data.get("msg") or "3X-UI rejected inbound")
+    except urllib.error.HTTPError as exc:
+        return False, f"HTTP {exc.code}: {exc.read().decode('utf-8', errors='ignore')}"
+    except Exception as exc:  # noqa: BLE001
+        return False, str(exc)
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description="Provision default 3X-UI Reality & Hysteria2 inbounds.")
+    parser.add_argument("--username", default="admin")
+    parser.add_argument("--password", default="admin")
+    parser.add_argument("--reality", action="store_true")
+    parser.add_argument("--reality-port", type=int, default=443)
+    parser.add_argument("--reality-sni", default="auto")
+    parser.add_argument("--hysteria2", action="store_true")
+    parser.add_argument("--hy2-port", default="random")
+    parser.add_argument("--prefix", default="User")
+    parser.add_argument("--count", type=int, default=5)
+    parser.add_argument("--traffic-gb", type=int, default=100)
+    parser.add_argument("--exp-days", type=int, default=30)
+    args = parser.parse_args(argv)
+
+    xui_st = read_xui_settings(DEFAULT_XUI_DB)
+    if not xui_st["is_installed"]:
+        print("[✖] 3X-UI database not found at /etc/x-ui/x-ui.db.")
+        return 1
+
+    # Always apply clean inbound-only remark template ({{INBOUND}} / -i)
+    applied_rm = apply_remark_model_inbound_only(DEFAULT_XUI_DB)
+    print(f"[✔] Set 3X-UI remark template to '{applied_rm}'.")
+
+    if not args.reality and not args.hysteria2:
+        return 0
+
+    use_https = bool(xui_st["cert_file"] and xui_st["key_file"] and Path(xui_st["cert_file"]).is_file())
+    try:
+        opener, root = _open_xui_session(
+            xui_st["port"], xui_st["web_base_path"], args.username, args.password, use_https
+        )
+    except RuntimeError as exc:
+        print(f"[✖] {exc}")
+        return 1
+
+    if args.reality:
+        sni_target = (args.reality_sni or "auto").strip()
+        if sni_target.lower() in {"", "auto"}:
+            print("[*] Probing 10 Sanaei Reality SNIs for lowest TLS 1.3 + h2 latency...")
+            sni_target, _ = pick_best_sni()
+            print(f"[✔] Selected fastest feasible SNI: {sni_target}")
+        elif ":" not in sni_target:
+            sni_target = f"{sni_target}:443"
+
+        r_port = args.reality_port
+        if check_port_conflict("tcp", r_port) is not None:
+            print(f"[!] TCP port {r_port} is busy — picking a free high TCP port for Reality.")
+            r_port = pick_random_free_tcp_port()
+
+        keys = _generate_reality_keys()
+        if not keys["private_key"] or not keys["public_key"]:
+            print("[✖] Could not generate x25519 keys from Xray binary.")
+        else:
+            payload = build_reality_inbound_payload(
+                port=r_port,
+                sni_target=sni_target,
+                keys=keys,
+                prefix=args.prefix,
+                count=args.count,
+                traffic_gb=args.traffic_gb,
+                exp_days=args.exp_days,
+            )
+            ok, msg = _post_add_inbound(opener, root, payload)
+            if ok:
+                print(f"[✔] Created inbound 'Reality' (VLESS+Vision, TCP :{r_port}, SNI {sni_target}, {args.count} users).")
+                if shutil.which("ufw"):
+                    subprocess.run(["ufw", "allow", f"{r_port}/tcp"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False)
+            else:
+                print(f"[✖] Failed to create Reality inbound: {msg}")
+
+    if args.hysteria2:
+        hy_raw = str(args.hy2_port or "random").strip().lower()
+        if hy_raw in {"", "random", "auto", "0"}:
+            hy_port = pick_random_free_udp_port()
+        else:
+            hy_port = int(hy_raw) if hy_raw.isdigit() else pick_random_free_udp_port()
+            if check_port_conflict("udp", hy_port) is not None:
+                print(f"[!] UDP port {hy_port} is busy — choosing a random free UDP port.")
+                hy_port = pick_random_free_udp_port()
+
+        cert_file, key_file = _ensure_hysteria_certs(xui_st)
+        payload = build_hysteria2_inbound_payload(
+            port=hy_port,
+            cert_file=cert_file,
+            key_file=key_file,
+            prefix=args.prefix,
+            count=args.count,
+            traffic_gb=args.traffic_gb,
+            exp_days=args.exp_days,
+        )
+        ok, msg = _post_add_inbound(opener, root, payload)
+        if ok:
+            print(f"[✔] Created inbound 'Hysteria2' (UDP :{hy_port}, Salamander obfs, {args.count} users).")
+            if shutil.which("ufw"):
+                subprocess.run(["ufw", "allow", f"{hy_port}/udp"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False)
+        else:
+            print(f"[✖] Failed to create Hysteria2 inbound: {msg}")
+
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
