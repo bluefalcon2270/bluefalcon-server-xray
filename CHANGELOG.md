@@ -2,6 +2,14 @@
 
 All notable changes to **BlueFalcon Server Xray** are documented here.
 
+## [v1.5] - 2026-12-15
+### Fixed
+- **3X-UI v3.12 Exact Schema Alignment (`core/xui_db.py`, `core/provision.py`):** Fixed remark template setting key to `remarkTemplate = {{INBOUND}}` (v3.12 renamed `remarkModel` to `remarkTemplate`), fixed `tgId: 0` (`int64`) in `model.Client` unified client payloads, and switched bulk creation to atomic `POST /panel/api/clients/bulkCreate` (with per-client `/panel/api/clients/add` fallback).
+
+### Added
+- **3X-UI Native Reality SNI Scanner + ML-DSA-65 Cert-Size Check:** Calls `POST /panel/api/server/scanRealityTargets` (showing TLS version, ALPN, `X25519MLKEM768` curve, certificate chain bytes, and latency in both CLI logs and Web Panel **Benchmark Reality SNIs**) and automatically selects the lowest-latency feasible target with `certChainBytes >= 3500` so post-quantum ML-DSA-65 (`pqv`) works reliably on every VPS.
+- **Full Domain + SSL Mode:** Applies Let's Encrypt certificates to both 3X-UI Panel (`web*`) and Subscription Server (`sub*`), configures verified TLS (`allowInsecure: false`, `serverName`) on Hysteria2, and adds a **VLESS-TLS** (WS+TLS) inbound preset attached to the same unified clients.
+
 ## [v1.4] - 2026-12-15
 ### Changed
 - **Unified Multi-Inbound Clients (`core/provision.py`):** Instead of creating duplicate `User1` + `User1_hy2` entries, creates **one** unified set of clients (`User1..UserN`) via 3X-UI v3's `POST /panel/api/clients/add` with `inboundIds` attaching each client to **both** `Reality` and `Hysteria2` under a single shared `100 GB` / `30d` quota (`xtls-rprx-vision`).

@@ -221,7 +221,7 @@ def build_unified_client_payload(
     traffic_gb: int = 100,
     exp_days: int = 30,
 ) -> dict[str, Any]:
-    """Build a 3X-UI v3 unified client payload attached to one or more inbounds (e.g. Reality + Hysteria2)."""
+    """Build a 3X-UI v3.12 unified client payload (`model.Client` + `inboundIds`) with exact Go types."""
     now_ms = int(time.time() * 1000)
     expiry_ms = now_ms + (exp_days * 86400 * 1000) if exp_days > 0 else 0
     total_bytes = traffic_gb * 1024 * 1024 * 1024 if traffic_gb > 0 else 0
@@ -229,23 +229,88 @@ def build_unified_client_payload(
     auth_secret = secrets.token_hex(8)
     return {
         "client": {
-            "email": email,
-            "uuid": client_uuid,
             "id": client_uuid,
+            "security": "",
             "password": auth_secret,
             "auth": auth_secret,
             "flow": "xtls-rprx-vision",
+            "email": email,
             "limitIp": 0,
             "totalGB": total_bytes,
             "expiryTime": expiry_ms,
             "enable": True,
-            "tgId": "",
+            "tgId": 0,
             "subId": secrets.token_hex(8),
             "comment": "",
             "reset": 0,
         },
         "inboundIds": [int(i) for i in inbound_ids],
     }
+
+
+def select_best_reality_candidate(
+    results: list[dict[str, Any]],
+    require_mldsa65: bool = True,
+) -> tuple[str, list[str]]:
+    """Pick the best Reality target from 3X-UI `scanRealityTargets` results.
+
+    Xray-core ML-DSA-65 REALITY requires `certChainBytes >= 3500`. Prefers
+    feasible + certChainBytes >= 3500 + X25519MLKEM768 + lowest latencyMs.
+    """
+    feasible = [r for r in results if r.get("feasible")]
+    if not feasible:
+        return FALLBACK_SNI, [FALLBACK_SNI.split(":")[0]]
+
+    pool = feasible
+    if require_mldsa65:
+        pq_ready = [r for r in feasible if int(r.get("certChainBytes") or 0) >= 3500]
+        if pq_ready:
+            pool = pq_ready
+
+    def _rank(r: dict[str, Any]) -> tuple[int, int]:
+        curve = str(r.get("curveID") or "")
+        pq_curve_rank = 0 if "MLKEM" in curve.upper() else 1
+        lat = int(r.get("latencyMs") if r.get("latencyMs") is not None else 999999)
+        return (pq_curve_rank, lat)
+
+    pool.sort(key=_rank)
+    winner = pool[0]
+    target = str(winner.get("target") or FALLBACK_SNI)
+    host = str(winner.get("host") or target.split(":")[0]).strip()
+    snames = [s for s in (winner.get("serverNames") or []) if isinstance(s, str) and s.strip()]
+    if host and host not in snames:
+        snames = [host] + snames
+    if not snames:
+        snames = [target.split(":")[0]]
+    return target, snames[:2]
+
+
+def scan_reality_via_xui(
+    opener: urllib.request.OpenerDirector,
+    root: str,
+    extra_headers: dict[str, str] | None = None,
+) -> list[dict[str, Any]]:
+    """Invoke 3X-UI v3.12's native `POST /panel/api/server/scanRealityTargets` scanner."""
+    headers = {
+        "Content-Type": "application/x-www-form-urlencoded",
+        "Accept": "application/json",
+    }
+    if extra_headers:
+        headers.update(extra_headers)
+    req = urllib.request.Request(
+        f"{root}/panel/api/server/scanRealityTargets",
+        data=b"targets=",
+        headers=headers,
+        method="POST",
+    )
+    try:
+        with opener.open(req, timeout=20) as resp:
+            data = json.loads(resp.read().decode("utf-8", errors="ignore"))
+            if data.get("success") and isinstance(data.get("obj"), list):
+                return data["obj"]
+    except Exception:  # noqa: BLE001
+        pass
+    return []
 
 
 def build_reality_inbound_payload(
@@ -257,9 +322,11 @@ def build_reality_inbound_payload(
     traffic_gb: int = 100,
     exp_days: int = 30,
     embed_clients: bool = False,
+    server_names: list[str] | None = None,
 ) -> dict[str, Any]:
     sni_host = sni_target.split(":")[0].strip() or "www.amazon.com"
     dest = sni_target if ":" in sni_target else f"{sni_host}:443"
+    snames = server_names if server_names else [sni_host]
     clients = _build_clients_list("vless", prefix, count, traffic_gb, exp_days, "") if embed_clients else []
 
     reality_settings: dict[str, Any] = {
@@ -267,7 +334,7 @@ def build_reality_inbound_payload(
         "xver": 0,
         "dest": dest,
         "target": dest,
-        "serverNames": [sni_host],
+        "serverNames": snames,
         "privateKey": keys["private_key"],
         "minClientVer": "",
         "maxClientVer": "",
@@ -333,9 +400,11 @@ def build_hysteria2_inbound_payload(
     traffic_gb: int = 100,
     exp_days: int = 30,
     embed_clients: bool = False,
+    domain: str = "",
 ) -> dict[str, Any]:
     clients = _build_clients_list("hysteria", prefix, count, traffic_gb, exp_days, "hy2") if embed_clients else []
     obfs_pw = secrets.token_hex(8)
+    has_real_cert = bool(domain and "selfsigned" not in cert_file)
     return {
         "up": 0,
         "down": 0,
@@ -358,7 +427,7 @@ def build_hysteria2_inbound_payload(
                 "security": "tls",
                 "externalProxy": [],
                 "tlsSettings": {
-                    "serverName": "",
+                    "serverName": domain if has_real_cert else "",
                     "minVersion": "1.2",
                     "maxVersion": "1.3",
                     "cipherSuites": "",
@@ -378,7 +447,7 @@ def build_hysteria2_inbound_payload(
                     ],
                     "alpn": ["h3"],
                     "settings": {
-                        "allowInsecure": True,
+                        "allowInsecure": not has_real_cert,
                         "fingerprint": "",
                         "echConfigList": "",
                     },
@@ -394,6 +463,83 @@ def build_hysteria2_inbound_payload(
                             "settings": {"password": obfs_pw},
                         }
                     ]
+                },
+            }
+        ),
+        "sniffing": json.dumps(
+            {
+                "enabled": True,
+                "destOverride": ["http", "tls", "quic", "fakedns"],
+                "metadataOnly": False,
+                "routeOnly": False,
+            }
+        ),
+    }
+
+
+def build_vless_ws_tls_inbound_payload(
+    port: int,
+    domain: str,
+    cert_file: str,
+    key_file: str,
+    ws_path: str = "",
+) -> dict[str, Any]:
+    """Build a Domain + Let's Encrypt VLESS + WebSocket + TLS inbound (works direct or behind CDN)."""
+    path = ws_path if ws_path.startswith("/") else f"/{ws_path or secrets.token_hex(6)}"
+    return {
+        "up": 0,
+        "down": 0,
+        "total": 0,
+        "remark": "VLESS-TLS",
+        "enable": True,
+        "expiryTime": 0,
+        "listen": "",
+        "port": int(port),
+        "protocol": "vless",
+        "settings": json.dumps(
+            {
+                "clients": [],
+                "decryption": "none",
+                "fallbacks": [],
+            }
+        ),
+        "streamSettings": json.dumps(
+            {
+                "network": "ws",
+                "security": "tls",
+                "externalProxy": [],
+                "tlsSettings": {
+                    "serverName": domain,
+                    "minVersion": "1.2",
+                    "maxVersion": "1.3",
+                    "cipherSuites": "",
+                    "rejectUnknownSni": False,
+                    "verifyPeerCertInNames": [],
+                    "disableSystemRoot": False,
+                    "enableSessionResumption": False,
+                    "certificates": [
+                        {
+                            "certificateFile": cert_file,
+                            "keyFile": key_file,
+                            "ocspStapling": 3600,
+                            "oneTimeLoading": False,
+                            "usage": "encipherment",
+                            "buildChain": False,
+                        }
+                    ],
+                    "alpn": ["h2", "http/1.1"],
+                    "settings": {
+                        "allowInsecure": False,
+                        "fingerprint": "chrome",
+                        "echConfigList": "",
+                    },
+                },
+                "wsSettings": {
+                    "acceptProxyProtocol": False,
+                    "path": path,
+                    "host": domain,
+                    "headers": {},
+                    "heartbeatPeriod": 0,
                 },
             }
         ),
@@ -503,6 +649,30 @@ def _post_add_inbound(
         return False, str(exc), None
 
 
+def _post_bulk_create_clients(
+    opener: urllib.request.OpenerDirector,
+    root: str,
+    payloads: list[dict[str, Any]],
+    extra_headers: dict[str, str] | None = None,
+) -> tuple[bool, str]:
+    """Use 3X-UI v3.12 atomic `POST /panel/api/clients/bulkCreate` to attach all unified clients in one call."""
+    body = json.dumps(payloads).encode("utf-8")
+    headers = {"Content-Type": "application/json", "Accept": "application/json"}
+    if extra_headers:
+        headers.update(extra_headers)
+    req = urllib.request.Request(f"{root}/panel/api/clients/bulkCreate", data=body, headers=headers)
+    try:
+        with opener.open(req, timeout=15) as resp:
+            data = json.loads(resp.read().decode("utf-8", errors="ignore"))
+            if data.get("success"):
+                return True, str(data.get("msg") or "Created")
+            return False, str(data.get("msg") or "bulkCreate rejected")
+    except urllib.error.HTTPError as exc:
+        return False, f"HTTP {exc.code}: {exc.read().decode('utf-8', errors='ignore')[:180]}"
+    except Exception as exc:  # noqa: BLE001
+        return False, str(exc)
+
+
 def _post_add_unified_client(
     opener: urllib.request.OpenerDirector,
     root: str,
@@ -544,6 +714,9 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--reality-sni", default="auto")
     parser.add_argument("--hysteria2", action="store_true")
     parser.add_argument("--hy2-port", default="random")
+    parser.add_argument("--vless-tls", action="store_true")
+    parser.add_argument("--vless-tls-port", default="random")
+    parser.add_argument("--domain", default="")
     parser.add_argument("--prefix", default="User")
     parser.add_argument("--count", type=int, default=5)
     parser.add_argument("--traffic-gb", type=int, default=100)
@@ -555,13 +728,14 @@ def main(argv: list[str] | None = None) -> int:
         print("[✖] 3X-UI database not found at /etc/x-ui/x-ui.db.")
         return 1
 
-    # Always apply clean inbound-only remark template ({{INBOUND}} / -i)
+    # Always apply clean inbound-only remark template (`remarkTemplate = {{INBOUND}}`)
     applied_rm = apply_remark_model_inbound_only(DEFAULT_XUI_DB)
-    print(f"[✔] Set 3X-UI remark template to '{applied_rm}'.")
+    print(f"[✔] Set 3X-UI remarkTemplate to '{applied_rm}'.")
 
-    if not args.reality and not args.hysteria2:
+    if not args.reality and not args.hysteria2 and not args.vless_tls:
         return 0
 
+    domain = (args.domain or xui_st.get("web_domain") or "").strip()
     use_https = bool(xui_st["cert_file"] and xui_st["key_file"] and Path(xui_st["cert_file"]).is_file())
     try:
         opener, root, auth_headers = _open_xui_session(
@@ -575,11 +749,28 @@ def main(argv: list[str] | None = None) -> int:
     created_labels: list[str] = []
 
     if args.reality:
+        keys = _generate_reality_keys()
+        has_pq = bool(keys.get("mldsa65_seed") and keys.get("mldsa65_verify"))
         sni_target = (args.reality_sni or "auto").strip()
+        chosen_snames: list[str] | None = None
+
         if sni_target.lower() in {"", "auto"}:
-            print("[*] Probing 10 Sanaei Reality SNIs for lowest TLS 1.3 + h2 latency...")
-            sni_target, _ = pick_best_sni()
-            print(f"[✔] Selected fastest feasible SNI: {sni_target}")
+            print("[*] Scanning 10 Sanaei Reality SNIs via 3X-UI built-in scanner (TLS 1.3 + h2 + PQ + Cert Size)...")
+            xui_scan = scan_reality_via_xui(opener, root, auth_headers)
+            if xui_scan:
+                for idx, row in enumerate(xui_scan, 1):
+                    st = "OK" if row.get("feasible") else "NO"
+                    curve = str(row.get("curveID") or "-")
+                    cbytes = int(row.get("certChainBytes") or 0)
+                    lat = row.get("latencyMs")
+                    lat_s = f"{lat} ms" if lat is not None else "timeout"
+                    print(f"    {idx:2d}. [{st}] {str(row.get('target') or ''):<24} TLS {row.get('tlsVersion') or '-':<3} {str(row.get('alpn') or '-'):<4} {curve:<15} {cbytes:>5} B  {lat_s}")
+                sni_target, chosen_snames = select_best_reality_candidate(xui_scan, require_mldsa65=has_pq)
+                print(f"[✔] Selected best ML-DSA-65 ready SNI: {sni_target} (serverNames={chosen_snames})")
+            else:
+                print("[*] Falling back to parallel TLS 1.3 + h2 latency probe...")
+                sni_target, _ = pick_best_sni()
+                print(f"[✔] Selected fastest feasible SNI: {sni_target}")
         elif ":" not in sni_target:
             sni_target = f"{sni_target}:443"
 
@@ -588,7 +779,6 @@ def main(argv: list[str] | None = None) -> int:
             print(f"[!] TCP port {r_port} is busy — picking a free high TCP port for Reality.")
             r_port = pick_random_free_tcp_port()
 
-        keys = _generate_reality_keys()
         if not keys["private_key"] or not keys["public_key"]:
             print("[✖] Could not generate x25519 keys from Xray binary.")
         else:
@@ -601,6 +791,7 @@ def main(argv: list[str] | None = None) -> int:
                 traffic_gb=args.traffic_gb,
                 exp_days=args.exp_days,
                 embed_clients=False,
+                server_names=chosen_snames,
             )
             ok, msg, inb_id = _post_add_inbound(opener, root, payload, auth_headers)
             if ok:
@@ -633,10 +824,12 @@ def main(argv: list[str] | None = None) -> int:
             traffic_gb=args.traffic_gb,
             exp_days=args.exp_days,
             embed_clients=False,
+            domain=domain,
         )
         ok, msg, inb_id = _post_add_inbound(opener, root, payload, auth_headers)
         if ok:
-            print(f"[✔] Created inbound 'Hysteria2' (UDP :{hy_port}, Salamander obfs).")
+            tls_note = f"Let's Encrypt ({domain})" if (domain and "selfsigned" not in cert_file) else "self-signed TLS"
+            print(f"[✔] Created inbound 'Hysteria2' (UDP :{hy_port}, Salamander obfs, {tls_note}).")
             if inb_id is not None:
                 created_inbound_ids.append(inb_id)
                 created_labels.append("Hysteria2")
@@ -645,28 +838,65 @@ def main(argv: list[str] | None = None) -> int:
         else:
             print(f"[✖] Failed to create Hysteria2 inbound: {msg}")
 
-    # Create ONE unified set of clients attached to all newly created inbounds (Reality + Hysteria2)
+    if args.vless_tls:
+        if not (domain and use_https):
+            print("[!] Skipping VLESS-TLS inbound: requires a configured Domain with Let's Encrypt SSL.")
+        else:
+            vt_raw = str(args.vless_tls_port or "random").strip().lower()
+            if vt_raw in {"", "random", "auto", "0"}:
+                vt_port = pick_random_free_tcp_port()
+            else:
+                vt_port = int(vt_raw) if vt_raw.isdigit() else pick_random_free_tcp_port()
+                if check_port_conflict("tcp", vt_port) is not None:
+                    print(f"[!] TCP port {vt_port} is busy — picking a random free TCP port for VLESS-TLS.")
+                    vt_port = pick_random_free_tcp_port()
+            payload = build_vless_ws_tls_inbound_payload(
+                port=vt_port,
+                domain=domain,
+                cert_file=xui_st["cert_file"],
+                key_file=xui_st["key_file"],
+            )
+            ok, msg, inb_id = _post_add_inbound(opener, root, payload, auth_headers)
+            if ok:
+                print(f"[✔] Created inbound 'VLESS-TLS' (WS+TLS, TCP :{vt_port}, Domain {domain}).")
+                if inb_id is not None:
+                    created_inbound_ids.append(inb_id)
+                    created_labels.append("VLESS-TLS")
+                if shutil.which("ufw"):
+                    subprocess.run(["ufw", "allow", f"{vt_port}/tcp"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False)
+            else:
+                print(f"[✖] Failed to create VLESS-TLS inbound: {msg}")
+
+    # Create ONE unified set of clients attached to all newly created inbounds via atomic bulkCreate
     if created_inbound_ids and args.count > 0:
         attached_str = " + ".join(created_labels)
         print(f"[*] Creating {args.count} unified client(s) ({args.prefix}1..{args.prefix}{args.count}) attached to [{attached_str}]...")
-        created_users = 0
-        for idx in range(1, max(1, args.count) + 1):
-            email = f"{args.prefix}{idx}"
-            c_payload = build_unified_client_payload(
-                email=email,
+        payloads = [
+            build_unified_client_payload(
+                email=f"{args.prefix}{idx}",
                 inbound_ids=created_inbound_ids,
                 traffic_gb=args.traffic_gb,
                 exp_days=args.exp_days,
             )
-            c_ok, c_msg = _post_add_unified_client(opener, root, c_payload, auth_headers)
-            if c_ok:
-                created_users += 1
-            else:
-                print(f"  [!] Could not create unified client '{email}': {c_msg}")
-        if created_users > 0:
-            gb_txt = f"{args.traffic_gb} GB" if args.traffic_gb > 0 else "Unlimited"
-            d_txt = f"{args.exp_days}d" if args.exp_days > 0 else "Unlimited"
-            print(f"[✔] Created {created_users} unified client(s) attached to [{attached_str}] ({gb_txt}, {d_txt}, xtls-rprx-vision).")
+            for idx in range(1, max(1, args.count) + 1)
+        ]
+        gb_txt = f"{args.traffic_gb} GB" if args.traffic_gb > 0 else "Unlimited"
+        d_txt = f"{args.exp_days}d" if args.exp_days > 0 else "Unlimited"
+
+        b_ok, b_msg = _post_bulk_create_clients(opener, root, payloads, auth_headers)
+        if b_ok:
+            print(f"[✔] Created {len(payloads)} unified client(s) attached to [{attached_str}] ({gb_txt}, {d_txt}, xtls-rprx-vision).")
+        else:
+            print(f"[!] bulkCreate fallback ({b_msg}) — creating clients individually...")
+            created_users = 0
+            for c_payload in payloads:
+                c_ok, c_msg = _post_add_unified_client(opener, root, c_payload, auth_headers)
+                if c_ok:
+                    created_users += 1
+                else:
+                    print(f"  [!] Could not create unified client '{c_payload['client']['email']}': {c_msg}")
+            if created_users > 0:
+                print(f"[✔] Created {created_users} unified client(s) attached to [{attached_str}] ({gb_txt}, {d_txt}, xtls-rprx-vision).")
 
     return 0
 

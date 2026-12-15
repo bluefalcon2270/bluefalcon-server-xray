@@ -20,10 +20,13 @@ from core.provision import (
     build_hysteria2_inbound_payload,
     build_reality_inbound_payload,
     build_unified_client_payload,
+    build_vless_ws_tls_inbound_payload,
     read_xui_api_token,
+    select_best_reality_candidate,
 )
 from core.sni_probe import FALLBACK_SNI, SANAEI_SNI_CANDIDATES, pick_best_sni
 from core.xui_db import (
+    apply_domain_ssl_settings,
     apply_remark_model_inbound_only,
     get_active_ports,
     get_service_state,
@@ -110,16 +113,19 @@ def test_xui_db_inspector_and_remark_model(tmp_path: Path):
     assert ports["tcp"] == [443, 2053]
     assert ports["udp"] == [45123]
 
-    # Legacy '-ieo' -> '-i'
-    assert apply_remark_model_inbound_only(db) == "-i"
+    # Sets 3X-UI v3 `remarkTemplate` = '{{INBOUND}}' and preserves legacy `-i` if remarkModel existed
+    assert apply_remark_model_inbound_only(db) == "{{INBOUND}}"
+    assert read_xui_settings(db)["remark_template"] == "{{INBOUND}}"
 
-    # Fresh / template style -> '{{INBOUND}}'
-    db2 = tmp_path / "x-ui-new.db"
-    conn = sqlite3.connect(str(db2))
-    conn.execute("CREATE TABLE settings (id INTEGER PRIMARY KEY, key TEXT, value TEXT)")
-    conn.commit()
+    # Domain SSL applies to both Panel (web*) and Subscription Server (sub*)
+    assert apply_domain_ssl_settings("vpn.example.com", "/root/cert/fullchain.pem", "/root/cert/privkey.pem", db_path=db, meta_path=meta) is True
+    st_ssl = read_xui_settings(db)
+    assert st_ssl["web_domain"] == "vpn.example.com"
+    assert st_ssl["cert_file"] == "/root/cert/fullchain.pem"
+    conn = sqlite3.connect(str(db))
+    sub_dom = conn.execute("SELECT value FROM settings WHERE key='subDomain'").fetchone()
     conn.close()
-    assert apply_remark_model_inbound_only(db2) == "{{INBOUND}}"
+    assert sub_dom and sub_dom[0] == "vpn.example.com"
 
     # Also verify 3X-UI v3 `client_inbounds` join table count takes precedence
     conn = sqlite3.connect(str(db))
@@ -234,15 +240,53 @@ def test_inbound_payload_builders():
     assert h_stream["tlsSettings"]["alpn"] == ["h3"]
     assert h_stream["finalmask"]["udp"][0]["type"] == "salamander"
 
-    # Unified client attaches ONE user to BOTH Reality (id=1) and Hysteria2 (id=2)
+    # Unified client attaches ONE user to BOTH Reality (id=1) and Hysteria2 (id=2) with int64 tgId=0
     uc = build_unified_client_payload("User1", [1, 2], traffic_gb=100, exp_days=30)
     assert uc["inboundIds"] == [1, 2]
     assert uc["client"]["email"] == "User1"
     assert uc["client"]["flow"] == "xtls-rprx-vision"
+    assert uc["client"]["tgId"] == 0
+    assert isinstance(uc["client"]["tgId"], int)
     assert uc["client"]["totalGB"] == 100 * 1024**3
     assert uc["client"]["expiryTime"] > 0
-    assert uc["client"]["uuid"] == uc["client"]["id"]
     assert len(uc["client"]["password"]) == 16
+
+    # Domain + Let's Encrypt Hysteria2 sets allowInsecure=False and serverName=domain
+    h_dom = build_hysteria2_inbound_payload(
+        port=34567,
+        cert_file="/root/cert/vpn.example.com/fullchain.pem",
+        key_file="/root/cert/vpn.example.com/privkey.pem",
+        domain="vpn.example.com",
+    )
+    h_dom_stream = json.loads(h_dom["streamSettings"])
+    assert h_dom_stream["tlsSettings"]["serverName"] == "vpn.example.com"
+    assert h_dom_stream["tlsSettings"]["settings"]["allowInsecure"] is False
+
+    # Domain VLESS-TLS (WS+TLS) inbound payload
+    vt = build_vless_ws_tls_inbound_payload(
+        port=24443,
+        domain="vpn.example.com",
+        cert_file="/root/cert/vpn.example.com/fullchain.pem",
+        key_file="/root/cert/vpn.example.com/privkey.pem",
+    )
+    assert vt["remark"] == "VLESS-TLS"
+    assert vt["protocol"] == "vless"
+    vt_stream = json.loads(vt["streamSettings"])
+    assert vt_stream["network"] == "ws"
+    assert vt_stream["security"] == "tls"
+    assert vt_stream["tlsSettings"]["serverName"] == "vpn.example.com"
+
+    # SNI selection skips <3500 B cert (Cloudflare) when ML-DSA-65 is enabled and picks lowest-latency PQ-ready candidate
+    best_t, snames = select_best_reality_candidate(
+        [
+            {"target": "www.cloudflare.com:443", "host": "www.cloudflare.com", "feasible": True, "curveID": "X25519MLKEM768", "certChainBytes": 2529, "latencyMs": 20, "serverNames": ["www.cloudflare.com"]},
+            {"target": "dl.google.com:443", "host": "dl.google.com", "feasible": True, "curveID": "X25519MLKEM768", "certChainBytes": 4859, "latencyMs": 69, "serverNames": ["dl.google.com"]},
+            {"target": "www.amazon.com:443", "host": "www.amazon.com", "feasible": True, "curveID": "X25519MLKEM768", "certChainBytes": 4351, "latencyMs": 116, "serverNames": ["www.amazon.com"]},
+        ],
+        require_mldsa65=True,
+    )
+    assert best_t == "dl.google.com:443"
+    assert "dl.google.com" in snames
 
 
 def test_manifest_and_panel_mount(tmp_path: Path, monkeypatch):

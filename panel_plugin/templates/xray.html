@@ -162,7 +162,12 @@
                 </div>
             </div>
 
-            <button type="button" onclick="addPresetInbound('add_both')" class="w-full py-2.5 rounded-xl bg-[#81C995] hover:bg-[#6BB880] text-[#0F0F11] font-bold text-xs transition">+ Create Both (Reality + Hysteria2) with Unified Users</button>
+            <div class="flex flex-wrap gap-3">
+                <button type="button" onclick="addPresetInbound('add_both')" class="flex-1 py-2.5 rounded-xl bg-[#81C995] hover:bg-[#6BB880] text-[#0F0F11] font-bold text-xs transition">+ Create All Default Inbounds ({{ 'Reality + Hysteria2 + VLESS-TLS' if xray.ssl_enabled and xray.domain else 'Reality + Hysteria2' }}) with Unified Users</button>
+                {% if xray.ssl_enabled and xray.domain %}
+                <button type="button" onclick="addPresetInbound('add_vless_tls')" class="px-4 py-2.5 rounded-xl bg-[#1A2B4C] hover:bg-[#233963] text-[#A8C7FA] font-bold text-xs transition">+ VLESS-TLS ({{ xray.domain }})</button>
+                {% endif %}
+            </div>
         </div>
 
         <!-- Live SNI Benchmark Output -->
@@ -403,9 +408,11 @@ async function runSniBenchmark() {
         }
         const rows = (data.results || []).map((r, i) => {
             const st = r.feasible ? 'OK' : 'NO';
-            const ms = r.latency_ms !== null ? `${r.latency_ms} ms` : 'timeout';
-            const star = (r.target === data.best) ? '  <-- FASTEST' : '';
-            return `${String(i + 1).padStart(2, ' ')}. [${st}] ${r.target.padEnd(24, ' ')} ${r.tls.padEnd(8, ' ')} ${(r.alpn || '-').padEnd(4, ' ')} ${ms}${star}`;
+            const ms = r.latency_ms !== null && r.latency_ms !== undefined ? `${r.latency_ms} ms` : 'timeout';
+            const curve = r.curve ? `  ${String(r.curve).padEnd(15, ' ')}` : '';
+            const cbytes = r.cert_bytes ? `  ${String(r.cert_bytes).padStart(5, ' ')} B` : '';
+            const star = (r.target === data.best) ? '  <-- BEST' : '';
+            return `${String(i + 1).padStart(2, ' ')}. [${st}] ${String(r.target || '').padEnd(24, ' ')} ${String(r.tls || '').padEnd(8, ' ')} ${String(r.alpn || '-').padEnd(4, ' ')}${curve}${cbytes}  ${ms}${star}`;
         });
         body.innerHTML = `<pre class="whitespace-pre-wrap leading-relaxed">${rows.join('\n')}</pre>`;
         const sniInput = document.getElementById('preset-r-sni');

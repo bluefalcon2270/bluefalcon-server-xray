@@ -29,7 +29,8 @@ def _import_isolated_core():
     xui_db = importlib.import_module(f"{pkg_name}.xui_db")
     ports = importlib.import_module(f"{pkg_name}.ports")
     sni_probe = importlib.import_module(f"{pkg_name}.sni_probe")
-    return xui_db, ports, sni_probe
+    provision = importlib.import_module(f"{pkg_name}.provision")
+    return xui_db, ports, sni_probe, provision
 
 
 def _format_bytes(num: int | float) -> str:
@@ -44,7 +45,7 @@ def _format_bytes(num: int | float) -> str:
 def create_blueprint(app: Flask) -> Blueprint:
     bf_ext = app.extensions["bluefalcon"]
     login_required = bf_ext["login_required"]
-    xui_db, ports_mod, sni_probe = _import_isolated_core()
+    xui_db, ports_mod, sni_probe, provision_mod = _import_isolated_core()
 
     bp = Blueprint(
         "bf_xray",
@@ -84,8 +85,35 @@ def create_blueprint(app: Flask) -> Blueprint:
     @bp.route("/api/sni-probe")
     @login_required
     def api_sni_probe():
+        xui_path, meta_path, _ = _db_and_meta_paths()
+        st = xui_db.get_service_state(db_path=xui_path, meta_path=meta_path)
+        if st.get("running") and st.get("is_installed"):
+            try:
+                opener, root, auth_headers = provision_mod._open_xui_session(
+                    st["port"], st["web_base_path"], "", "", bool(st.get("ssl_enabled"))
+                )
+                raw = provision_mod.scan_reality_via_xui(opener, root, auth_headers)
+                if raw:
+                    best, _ = provision_mod.select_best_reality_candidate(raw, require_mldsa65=True)
+                    norm = [
+                        {
+                            "target": r.get("target", ""),
+                            "host": r.get("host", ""),
+                            "feasible": bool(r.get("feasible")),
+                            "tls": f"TLS {r.get('tlsVersion', '')}".strip(),
+                            "alpn": r.get("alpn", ""),
+                            "curve": r.get("curveID", ""),
+                            "cert_bytes": int(r.get("certChainBytes") or 0),
+                            "latency_ms": r.get("latencyMs"),
+                        }
+                        for r in raw
+                    ]
+                    return jsonify({"ok": True, "source": "3x-ui", "best": best, "results": norm})
+            except Exception:  # noqa: BLE001
+                pass
+
         best, results = sni_probe.pick_best_sni(timeout=2.2)
-        return jsonify({"ok": True, "best": best, "results": results})
+        return jsonify({"ok": True, "source": "python", "best": best, "results": results})
 
     @bp.route("/api/action", methods=["POST"])
     @login_required
@@ -232,7 +260,7 @@ def create_blueprint(app: Flask) -> Blueprint:
             )
             return jsonify({"ok": ok, "message": msg}), (200 if ok else 409)
 
-        if action in {"add_reality", "add_hysteria2", "add_both"}:
+        if action in {"add_reality", "add_hysteria2", "add_vless_tls", "add_both"}:
             user = str(payload.get("username") or "").strip()
             password = str(payload.get("password") or "").strip()
 
@@ -278,10 +306,18 @@ def create_blueprint(app: Flask) -> Blueprint:
                     return jsonify({"ok": False, "error": "Hysteria2 port must be 'random' or 1–65535."}), 400
                 cmd += ["--hysteria2", "--hy2-port", hy_port]
 
+            st_now = xui_db.get_service_state(db_path=xui_path, meta_path=meta_path)
+            if action == "add_vless_tls" or (action == "add_both" and st_now.get("ssl_enabled") and st_now.get("domain")):
+                if action == "add_vless_tls" and not (st_now.get("ssl_enabled") and st_now.get("domain")):
+                    return jsonify({"ok": False, "error": "VLESS-TLS requires a configured Domain SSL first (Settings & SSL)."}), 400
+                cmd += ["--vless-tls", "--domain", str(st_now.get("domain") or "")]
+
             if action == "add_both":
-                title = f"Create Reality + Hysteria2 with Unified Users ({prefix}1..{prefix}{count})"
+                title = f"Create Default Inbounds with Unified Users ({prefix}1..{prefix}{count})"
             elif action == "add_reality":
                 title = f"Create Reality Inbound (TCP :{r_port}, SNI {r_sni})"
+            elif action == "add_vless_tls":
+                title = f"Create VLESS-TLS Inbound ({st_now.get('domain')})"
             else:
                 title = f"Create Hysteria2 Inbound (UDP :{hy_port})"
 

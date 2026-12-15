@@ -41,9 +41,10 @@ def read_xui_settings(db_path: Path = DEFAULT_XUI_DB) -> dict[str, Any]:
         "is_installed": db_path.is_file(),
         "port": 2053,
         "web_base_path": "/bluefalcon/",
+        "web_domain": "",
         "cert_file": "",
         "key_file": "",
-        "remark_model": "{{INBOUND}}",
+        "remark_template": "{{INBOUND}}",
     }
     if not db_path.is_file():
         return info
@@ -61,40 +62,72 @@ def read_xui_settings(db_path: Path = DEFAULT_XUI_DB) -> dict[str, Any]:
             if bp and not bp.endswith("/"):
                 bp = bp + "/"
             info["web_base_path"] = bp or "/"
+        info["web_domain"] = kv.get("webDomain", "").strip()
         info["cert_file"] = kv.get("webCertFile", "").strip()
         info["key_file"] = kv.get("webKeyFile", "").strip()
-        if "remarkModel" in kv:
-            info["remark_model"] = kv["remarkModel"]
+        if "remarkTemplate" in kv:
+            info["remark_template"] = kv["remarkTemplate"]
+        elif "remarkModel" in kv:
+            info["remark_template"] = kv["remarkModel"]
     except Exception:  # noqa: BLE001
         pass
     return info
 
 
+def _upsert_setting(conn: sqlite3.Connection, key: str, value: str) -> None:
+    row = conn.execute("SELECT id FROM settings WHERE key = ?", (key,)).fetchone()
+    if row is None:
+        conn.execute("INSERT INTO settings (key, value) VALUES (?, ?)", (key, value))
+    else:
+        conn.execute("UPDATE settings SET value = ? WHERE key = ?", (value, key))
+
+
 def apply_remark_model_inbound_only(db_path: Path = DEFAULT_XUI_DB) -> str:
-    """Set 3X-UI's remarkModel to `{{INBOUND}}` (or `-i` on legacy releases) so links use inbound name only."""
+    """Set 3X-UI v3's `remarkTemplate` to `{{INBOUND}}` (and update legacy `remarkModel` if present)."""
     if not db_path.is_file():
         return "{{INBOUND}}"
     try:
         conn = sqlite3.connect(str(db_path), timeout=3.0)
-        row = conn.execute("SELECT value FROM settings WHERE key = 'remarkModel'").fetchone()
-        existing = str(row[0]) if row and row[0] is not None else ""
-        # Newer 3X-UI uses {{INBOUND}} template tokens; older 3X-UI uses -ieo flags
-        target_val = "-i" if (existing.startswith("-") and "{{" not in existing) else "{{INBOUND}}"
-        if row is None:
-            conn.execute(
-                "INSERT INTO settings (key, value) VALUES ('remarkModel', ?)",
-                (target_val,),
-            )
-        else:
-            conn.execute(
-                "UPDATE settings SET value = ? WHERE key = 'remarkModel'",
-                (target_val,),
-            )
+        _upsert_setting(conn, "remarkTemplate", "{{INBOUND}}")
+        legacy = conn.execute("SELECT value FROM settings WHERE key = 'remarkModel'").fetchone()
+        if legacy is not None:
+            existing = str(legacy[0] or "")
+            legacy_val = "-i" if (existing.startswith("-") and "{{" not in existing) else "{{INBOUND}}"
+            _upsert_setting(conn, "remarkModel", legacy_val)
         conn.commit()
         conn.close()
-        return target_val
+        return "{{INBOUND}}"
     except Exception:  # noqa: BLE001
         return "{{INBOUND}}"
+
+
+def apply_domain_ssl_settings(
+    domain: str,
+    cert_file: str,
+    key_file: str,
+    db_path: Path = DEFAULT_XUI_DB,
+    meta_path: Path = META_FILE,
+) -> bool:
+    """Apply Domain & Let's Encrypt cert to both 3X-UI Panel (web*) and Subscription Server (sub*)."""
+    if not db_path.is_file():
+        return False
+    try:
+        conn = sqlite3.connect(str(db_path), timeout=3.0)
+        for k, v in (
+            ("webDomain", domain),
+            ("webCertFile", cert_file),
+            ("webKeyFile", key_file),
+            ("subDomain", domain),
+            ("subCertFile", cert_file),
+            ("subKeyFile", key_file),
+        ):
+            _upsert_setting(conn, k, v)
+        conn.commit()
+        conn.close()
+        save_meta({"domain": domain}, meta_path=meta_path)
+        return True
+    except Exception:  # noqa: BLE001
+        return False
 
 
 def list_inbounds(db_path: Path = DEFAULT_XUI_DB) -> list[dict[str, Any]]:
@@ -223,7 +256,7 @@ def get_service_state(db_path: Path = DEFAULT_XUI_DB, meta_path: Path = META_FIL
                 except Exception:  # noqa: BLE001
                     pass
 
-    domain = str(meta.get("domain") or "").strip()
+    domain = str(st.get("web_domain") or meta.get("domain") or "").strip()
     ssl_enabled = bool(st["cert_file"] and st["key_file"] and Path(st["cert_file"]).is_file())
     host = domain if (ssl_enabled and domain) else str(meta.get("public_ip") or "")
     scheme = "https" if ssl_enabled else "http"
@@ -272,6 +305,9 @@ def _cli_main(argv: list[str]) -> int:
     if cmd == "save-meta" and len(argv) >= 4:
         save_meta({argv[2]: argv[3]})
         return 0
+    if cmd == "apply-ssl" and len(argv) >= 5:
+        ok = apply_domain_ssl_settings(argv[2], argv[3], argv[4])
+        return 0 if ok else 1
     return 2
 
 

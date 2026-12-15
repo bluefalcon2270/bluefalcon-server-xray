@@ -1,6 +1,6 @@
 # 🦅 BlueFalcon Server Xray
 
-![Version](https://img.shields.io/badge/Version-v1.4-007AFF?style=flat-square)
+![Version](https://img.shields.io/badge/Version-v1.5-007AFF?style=flat-square)
 ![Platform](https://img.shields.io/badge/Platform-Ubuntu%20%7C%20Debian-orange?style=flat-square)
 ![Engine](https://img.shields.io/badge/Engine-3X--UI%20(MHSanaei)-34A853?style=flat-square)
 [![Part of BlueFalcon Server Suite](https://img.shields.io/badge/Part%20of-BlueFalcon%20Server%20Suite-1A2B4C?style=flat-square)](https://github.com/bluefalcon2270/bluefalcon-server-suite)

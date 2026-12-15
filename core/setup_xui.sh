@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # ==============================================================================
 # BlueFalcon Server Xray — 3X-UI (MHSanaei) Shared Core Engine
-# Version: v1.4
+# Version: v1.5
 # Invoked by install.sh, cli.sh (bf-xray), and panel_plugin/routes.py.
 # ==============================================================================
 
@@ -90,8 +90,12 @@ issue_domain_ssl() {
             "${XUI_BIN}" cert -webCert "${CERT_ROOT}/${domain}/fullchain.pem" -webCertKey "${CERT_ROOT}/${domain}/privkey.pem" || \
                 "${XUI_BIN}" setting -webCert "${CERT_ROOT}/${domain}/fullchain.pem" -webCertKey "${CERT_ROOT}/${domain}/privkey.pem" || true
         fi
-        (cd "${MODULE_DIR}" && python3 -m core.xui_db save-meta domain "${domain}") || true
-        echo -e "${GREEN}[✔]${NC} SSL certificate installed & applied to 3X-UI (${domain})."
+        # Apply domain & cert to both 3X-UI Panel (webDomain/webCertFile/webKeyFile) and Subscription Server (sub*)
+        (cd "${MODULE_DIR}" && python3 -m core.xui_db apply-ssl "${domain}" "${CERT_ROOT}/${domain}/fullchain.pem" "${CERT_ROOT}/${domain}/privkey.pem") || true
+        if command -v ufw >/dev/null 2>&1; then
+            ufw allow 2096/tcp >/dev/null 2>&1 || true
+        fi
+        echo -e "${GREEN}[✔]${NC} SSL certificate installed & applied to 3X-UI Panel + Subscription Server (${domain})."
         return 0
     fi
     return 1
@@ -206,6 +210,9 @@ action_install() {
         )
         [[ "${enable_reality}" == "1" ]] && prov_args+=(--reality --reality-port "${reality_port}" --reality-sni "${reality_sni}")
         [[ "${enable_hy2}" == "1" ]] && prov_args+=(--hysteria2 --hy2-port "${hy2_port}")
+        if [[ -n "${domain}" && -f "${CERT_ROOT}/${domain}/fullchain.pem" ]]; then
+            prov_args+=(--vless-tls --domain "${domain}")
+        fi
         echo ""
         (cd "${MODULE_DIR}" && python3 -m core.provision "${prov_args[@]}") || true
         systemctl restart x-ui >/dev/null 2>&1 || true
