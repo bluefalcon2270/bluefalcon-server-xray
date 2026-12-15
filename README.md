@@ -1,12 +1,12 @@
 # 🦅 BlueFalcon Server Xray
 
-![Version](https://img.shields.io/badge/Version-v1.7-007AFF?style=flat-square)
+![Version](https://img.shields.io/badge/Version-v1.8-007AFF?style=flat-square)
 ![Platform](https://img.shields.io/badge/Platform-Ubuntu%20%7C%20Debian-orange?style=flat-square)
 ![Engine](https://img.shields.io/badge/Engine-3X--UI%20(MHSanaei)-34A853?style=flat-square)
 [![Part of BlueFalcon Server Suite](https://img.shields.io/badge/Part%20of-BlueFalcon%20Server%20Suite-1A2B4C?style=flat-square)](https://github.com/bluefalcon2270/bluefalcon-server-suite)
 ![License](https://img.shields.io/badge/License-MIT-green?style=flat-square)
 
-Standalone **3X-UI (MHSanaei)** Xray Core installer, CLI controller (`bf-xray`), and drop-in Web Panel plugin for **BlueFalcon Server Suite** — with optional one-click **VLESS + Reality (Vision)** (auto-probing the lowest-latency Sanaei SNI), **Hysteria2 (+Salamander)** on a random free UDP port, **Bulk Initial Users**, and **Let's Encrypt Domain SSL**.
+Standalone **3X-UI (MHSanaei)** Xray Core installer, CLI controller (`bf-xray`), and drop-in Web Panel plugin for **BlueFalcon Server Suite** — with automatic **VPS GeoIP flag & city naming** (`🇩🇪 Frankfurt - Google`, `🇱🇻 Riga - Microsoft`), **Multi-SNI VLESS + Reality (Vision)** across **57 live-verified global & regional SNIs**, a zero-install multi-round **Local-ISP Browser SNI Tester**, **Unified Bulk Users**, and **Let's Encrypt Domain SSL**.
 
 ---
 

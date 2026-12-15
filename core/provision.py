@@ -20,10 +20,13 @@ import uuid
 from pathlib import Path
 from typing import Any
 
+from .geoip import detect_vps_location, format_inbound_remark
 from .ports import check_port_conflict, pick_random_free_tcp_port
 from .sni_probe import (
     FALLBACK_SNI,
+    SNI_PQ_READY,
     benchmark_snis,
+    build_scan_pool_for_country,
     select_top_diverse_snis,
     sni_short_name,
 )
@@ -32,9 +35,6 @@ from .xui_db import DEFAULT_XUI_DB, apply_remark_model_inbound_only, read_xui_se
 MODULE_DIR = Path(__file__).resolve().parent.parent
 INSTALL_RESULT_ENV = Path("/etc/x-ui/install-result.env")
 XUI_BIN = Path("/usr/local/x-ui/x-ui")
-
-# Known Sanaei targets whose cert chain is < 3500 B (classic x25519 Reality only, no ML-DSA-65 pqv)
-_SMALL_CERT_HOSTS = {"www.cloudflare.com", "www.amd.com", "www.intel.com"}
 
 
 def read_xui_api_token(env_path: Path = INSTALL_RESULT_ENV) -> str:
@@ -510,14 +510,20 @@ def main(argv: list[str] | None = None) -> int:
         print(f"[✖] {exc}")
         return 1
 
+    geo = detect_vps_location()
+    if geo.get("flag") or geo.get("city") or geo.get("country"):
+        loc_parts = [p for p in (geo.get("city"), geo.get("country")) if p]
+        print(f"[✔] Detected VPS location: {geo.get('flag', '')} {', '.join(loc_parts)}".strip())
+
     raw_snis = (args.reality_snis or "auto").strip()
     targets_to_create: list[dict[str, Any]] = []
 
     if raw_snis.lower() in {"", "auto"}:
+        scan_pool = build_scan_pool_for_country(geo.get("country_code", ""), max_targets=20)
         print(
-            f"[*] Scanning 10 Sanaei Reality SNIs via 3X-UI built-in scanner to pick Top {want_inbounds} diverse SNIs..."
+            f"[*] Scanning {len(scan_pool)} regional & global Reality SNIs via 3X-UI scanner to pick Top {want_inbounds} diverse SNIs..."
         )
-        scan_rows = scan_reality_via_xui(opener, root, auth_headers)
+        scan_rows = scan_reality_via_xui(opener, root, auth_headers, targets_csv=",".join(scan_pool))
         if scan_rows:
             for idx, row in enumerate(scan_rows, 1):
                 st = "OK" if row.get("feasible") else "NO"
@@ -526,7 +532,7 @@ def main(argv: list[str] | None = None) -> int:
                 lat = row.get("latencyMs")
                 lat_s = f"{lat} ms" if lat is not None else "timeout"
                 print(
-                    f"    {idx:2d}. [{st}] {str(row.get('target') or ''):<24} "
+                    f"    {idx:2d}. [{st}] {str(row.get('target') or ''):<26} "
                     f"TLS {row.get('tlsVersion') or '-':<3} {str(row.get('alpn') or '-'):<4} "
                     f"{curve:<15} {cbytes:>5} B  {lat_s}"
                 )
@@ -535,9 +541,9 @@ def main(argv: list[str] | None = None) -> int:
             )
         else:
             print("[*] Falling back to parallel TLS 1.3 + h2 probe...")
-            py_rows = benchmark_snis()
+            py_rows = benchmark_snis(candidates=scan_pool)
             targets_to_create = select_top_diverse_snis(
-                py_rows, count=want_inbounds, prefer_pq_cert_bytes=False
+                py_rows, count=want_inbounds, prefer_pq_cert_bytes=True
             )
     else:
         custom_list = _parse_custom_snis(raw_snis)
@@ -579,10 +585,10 @@ def main(argv: list[str] | None = None) -> int:
 
         cbytes = int(entry.get("certChainBytes") or 0)
         # Xray-core ML-DSA-65 requires certChainBytes >= 3500 B; skip pqv on small-cert targets
-        allow_pq = (cbytes >= 3500) if cbytes > 0 else (host.lower() not in _SMALL_CERT_HOSTS)
+        allow_pq = (cbytes >= 3500) if cbytes > 0 else bool(SNI_PQ_READY.get(host.lower(), True))
 
-        # Unique clean short brand name (Google, Amazon, Microsoft, ...)
-        base_remark = sni_short_name(target)
+        # Format remark as `Flag City - Brand` (e.g. `🇱🇻 Riga - Google`)
+        base_remark = format_inbound_remark(sni_short_name(target), geo)
         remark = base_remark
         suffix = 2
         while remark.lower() in used_remarks:

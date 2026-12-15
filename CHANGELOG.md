@@ -2,6 +2,12 @@
 
 All notable changes to **BlueFalcon Server Xray** are documented here.
 
+## [v1.8] - 2026-12-16
+### Added
+- **Automatic VPS GeoIP Flag & City Remarks (`core/geoip.py`, `core/provision.py`):** Auto-detects the VPS public IP country and city (3-provider zero-key fallback: `ipwho.is` → `ipapi.co` → `ip-api.com`) and names every Reality inbound cleanly as `Flag City - Brand` (e.g., `🇱🇻 Riga - Google`, `🇩🇪 Frankfurt - Amazon`, `🇫🇮 Helsinki - Microsoft`).
+- **57 Live-Verified Global & Regional Reality SNIs (`core/sni_probe.py`):** Expanded from 10 to **57 live-verified TLS 1.3 + HTTP/2 (`h2`) SNIs** across Global Anycast giants (Microsoft, Google, Amazon, Apple, Oracle, IBM, Nvidia, Samsung, Sony, Cloudflare, etc.) and top VPN hub countries (Germany, Finland, France, Netherlands, USA, UK, Switzerland, Sweden, Japan, Singapore, Taiwan), prioritizing the VPS's local country + diverse global networks during auto-scanning with exact on-wire ML-DSA-65 `>= 3500 B` handling.
+- **Multi-Round Accurate Local-ISP Browser SNI Tester (`tools/sni-tester.html`, `panel_plugin/templates/xray.html`):** Upgraded to 57 verified SNIs with region filter pills, selectable `3x` / `5x` / `7x` measured rounds (+1 warmup, 6-way controlled concurrency), live progress bar, median ping + jitter + pass rate (`5/5`), and provider-diverse Top-N selection.
+
 ## [v1.7] - 2026-12-16
 ### Changed
 - **Multi-SNI Reality Default Inbounds (`core/provision.py`, `core/sni_probe.py`, `core/setup_xui.sh`, `install.sh`):** Replaced default Hysteria2 provisioning with **Multi-SNI Reality** (default **`5`** diverse top SNIs, customizable `1–10` or custom CSV list): Inbound #1 binds TCP `443` and Inbounds #2..#N bind random free high TCP ports (`10000–60000`), automatically named with clean short brand names (`Google`, `Amazon`, `AWS`, `Microsoft`, `Nvidia`, `Samsung`, `Sony`, etc.), per-target ML-DSA-65 `>= 3500 B` safety guard, and all attached to unified clients (`User1..User5`, `100 GB`, `30d`, `xtls-rprx-vision`).

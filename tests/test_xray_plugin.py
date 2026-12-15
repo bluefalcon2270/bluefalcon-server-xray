@@ -15,6 +15,7 @@ PANEL_REPO = XRAY_REPO.parent / "15- BlueFalcon Server Panel"
 
 sys.path.insert(0, str(XRAY_REPO))
 
+from core.geoip import country_code_to_flag, detect_vps_location, format_inbound_remark
 from core.ports import check_port_conflict, pick_random_free_tcp_port, pick_random_free_udp_port
 from core.provision import (
     build_reality_inbound_payload,
@@ -25,6 +26,8 @@ from core.provision import (
 from core.sni_probe import (
     FALLBACK_SNI,
     SANAEI_SNI_CANDIDATES,
+    SNI_CATALOG,
+    build_scan_pool_for_country,
     pick_best_sni,
     select_top_diverse_snis,
     sni_short_name,
@@ -184,7 +187,8 @@ def test_ports_conflict_detection(tmp_path: Path):
 
 
 def test_sni_probe_offline_mode(monkeypatch):
-    assert len(SANAEI_SNI_CANDIDATES) == 10
+    assert len(SNI_CATALOG) == 57
+    assert len(SANAEI_SNI_CANDIDATES) == 57
     assert FALLBACK_SNI in SANAEI_SNI_CANDIDATES
     assert sni_short_name("dl.google.com:443") == "Google"
     assert sni_short_name("www.amazon.com:443") == "Amazon"
@@ -192,6 +196,25 @@ def test_sni_probe_offline_mode(monkeypatch):
     assert sni_short_name("www.microsoft.com:443") == "Microsoft"
     assert sni_short_name("www.amd.com:443") == "AMD"
     assert sni_short_name("www.yahoo.com:443") == "Yahoo"
+    assert sni_short_name("www.bmw.com:443") == "BMW"
+    assert sni_short_name("www.finnair.com:443") == "Finnair"
+
+    # Country-prioritized scan pool includes regional SNIs first + diverse Global giants
+    de_pool = build_scan_pool_for_country("DE", max_targets=20)
+    assert len(de_pool) == 20
+    assert "www.bmw.com:443" in de_pool[:6]
+    assert "www.hetzner.com:443" in de_pool[:6]
+
+    # GeoIP flag + city formatting (Option A: `Flag City - Brand`)
+    assert country_code_to_flag("LV") == "\U0001f1f1\U0001f1fb"
+    assert country_code_to_flag("DE") == "\U0001f1e9\U0001f1ea"
+    assert country_code_to_flag("FI") == "\U0001f1eb\U0001f1ee"
+    monkeypatch.setenv("BF_XRAY_GEOIP_OVERRIDE", "LV|Riga|Latvia")
+    geo = detect_vps_location()
+    assert geo["flag"] == "\U0001f1f1\U0001f1fb"
+    assert geo["city"] == "Riga"
+    assert format_inbound_remark("Google", geo) == "\U0001f1f1\U0001f1fb Riga - Google"
+    assert format_inbound_remark("Amazon", None) == "Amazon"
 
     monkeypatch.setenv("BF_XRAY_DISABLE_PROBE", "1")
     best, results = pick_best_sni()
@@ -199,7 +222,7 @@ def test_sni_probe_offline_mode(monkeypatch):
     assert results[0]["feasible"] is True
 
     # Diversity selection picks 5 distinct providers (not both www.amazon.com & aws.amazon.com before other providers)
-    top5 = select_top_diverse_snis(results, count=5, prefer_pq_cert_bytes=False)
+    top5 = select_top_diverse_snis(results, count=5, prefer_pq_cert_bytes=True)
     assert len(top5) == 5
     short_names = [sni_short_name(r["target"]) for r in top5]
     assert len(set(short_names)) == 5
@@ -272,7 +295,9 @@ def test_inbound_payload_builders():
     )
     assert best_t == "dl.google.com:443"
     assert "dl.google.com" in snames
-    assert (XRAY_REPO / "tools" / "sni-tester.html").is_file()
+    tester_html = (XRAY_REPO / "tools" / "sni-tester.html").read_text(encoding="utf-8")
+    assert "57 Verified SNIs" in tester_html
+    assert "rounds-sel" in tester_html
 
 
 def test_manifest_and_panel_mount(tmp_path: Path, monkeypatch):
