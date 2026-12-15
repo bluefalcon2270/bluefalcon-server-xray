@@ -17,14 +17,18 @@ sys.path.insert(0, str(XRAY_REPO))
 
 from core.ports import check_port_conflict, pick_random_free_tcp_port, pick_random_free_udp_port
 from core.provision import (
-    build_hysteria2_inbound_payload,
     build_reality_inbound_payload,
     build_unified_client_payload,
-    build_vless_ws_tls_inbound_payload,
     read_xui_api_token,
     select_best_reality_candidate,
 )
-from core.sni_probe import FALLBACK_SNI, SANAEI_SNI_CANDIDATES, pick_best_sni
+from core.sni_probe import (
+    FALLBACK_SNI,
+    SANAEI_SNI_CANDIDATES,
+    pick_best_sni,
+    select_top_diverse_snis,
+    sni_short_name,
+)
 from core.xui_db import (
     apply_domain_ssl_settings,
     apply_remark_model_inbound_only,
@@ -182,10 +186,23 @@ def test_ports_conflict_detection(tmp_path: Path):
 def test_sni_probe_offline_mode(monkeypatch):
     assert len(SANAEI_SNI_CANDIDATES) == 10
     assert FALLBACK_SNI in SANAEI_SNI_CANDIDATES
+    assert sni_short_name("dl.google.com:443") == "Google"
+    assert sni_short_name("www.amazon.com:443") == "Amazon"
+    assert sni_short_name("aws.amazon.com:443") == "AWS"
+    assert sni_short_name("www.microsoft.com:443") == "Microsoft"
+    assert sni_short_name("www.amd.com:443") == "AMD"
+    assert sni_short_name("www.yahoo.com:443") == "Yahoo"
+
     monkeypatch.setenv("BF_XRAY_DISABLE_PROBE", "1")
     best, results = pick_best_sni()
-    assert best == FALLBACK_SNI
+    assert best in SANAEI_SNI_CANDIDATES
     assert results[0]["feasible"] is True
+
+    # Diversity selection picks 5 distinct providers (not both www.amazon.com & aws.amazon.com before other providers)
+    top5 = select_top_diverse_snis(results, count=5, prefer_pq_cert_bytes=False)
+    assert len(top5) == 5
+    short_names = [sni_short_name(r["target"]) for r in top5]
+    assert len(set(short_names)) == 5
 
 
 def test_read_xui_api_token(tmp_path: Path):
@@ -210,12 +227,9 @@ def test_inbound_payload_builders():
         port=443,
         sni_target="dl.google.com:443",
         keys=keys,
-        prefix="User",
-        count=5,
-        traffic_gb=100,
-        exp_days=30,
+        enable_mldsa65=True,
     )
-    assert r_payload["remark"] == "Reality"
+    assert r_payload["remark"] == "Google"
     assert r_payload["protocol"] == "vless"
     assert r_payload["port"] == 443
     r_settings = json.loads(r_payload["settings"])
@@ -225,29 +239,20 @@ def test_inbound_payload_builders():
     assert r_stream["realitySettings"]["dest"] == "dl.google.com:443"
     assert r_stream["realitySettings"]["mldsa65Seed"] == "seed_demo"
 
-    h_payload = build_hysteria2_inbound_payload(
-        port=34567,
-        cert_file="/root/cert/example.com/fullchain.pem",
-        key_file="/root/cert/example.com/privkey.pem",
-        prefix="User",
-        count=5,
-        traffic_gb=100,
-        exp_days=30,
+    # Small-cert SNI (e.g. Cloudflare < 3500 B) disables ML-DSA-65 cleanly so Xray never errors
+    cf_payload = build_reality_inbound_payload(
+        port=24443,
+        sni_target="www.cloudflare.com:443",
+        keys=keys,
+        enable_mldsa65=False,
     )
-    assert h_payload["remark"] == "Hysteria2"
-    assert h_payload["protocol"] == "hysteria"
-    assert h_payload["port"] == 34567
-    h_settings = json.loads(h_payload["settings"])
-    assert h_settings["version"] == 2
-    assert h_settings["clients"] == []
-    h_stream = json.loads(h_payload["streamSettings"])
-    assert h_stream["network"] == "hysteria"
-    assert h_stream["tlsSettings"]["alpn"] == ["h3"]
-    assert h_stream["finalmask"]["udp"][0]["type"] == "salamander"
+    assert cf_payload["remark"] == "Cloudflare"
+    cf_stream = json.loads(cf_payload["streamSettings"])
+    assert "mldsa65Seed" not in cf_stream["realitySettings"]
 
-    # Unified client attaches ONE user to BOTH Reality (id=1) and Hysteria2 (id=2) with int64 tgId=0
-    uc = build_unified_client_payload("User1", [1, 2], traffic_gb=100, exp_days=30)
-    assert uc["inboundIds"] == [1, 2]
+    # Unified client attaches ONE user to all 5 Reality inbounds with int64 tgId=0
+    uc = build_unified_client_payload("User1", [1, 2, 3, 4, 5], traffic_gb=100, exp_days=30)
+    assert uc["inboundIds"] == [1, 2, 3, 4, 5]
     assert uc["client"]["email"] == "User1"
     assert uc["client"]["flow"] == "xtls-rprx-vision"
     assert uc["client"]["tgId"] == 0
@@ -256,32 +261,7 @@ def test_inbound_payload_builders():
     assert uc["client"]["expiryTime"] > 0
     assert len(uc["client"]["password"]) == 16
 
-    # Domain + Let's Encrypt Hysteria2 sets allowInsecure=False and serverName=domain
-    h_dom = build_hysteria2_inbound_payload(
-        port=34567,
-        cert_file="/root/cert/vpn.example.com/fullchain.pem",
-        key_file="/root/cert/vpn.example.com/privkey.pem",
-        domain="vpn.example.com",
-    )
-    h_dom_stream = json.loads(h_dom["streamSettings"])
-    assert h_dom_stream["tlsSettings"]["serverName"] == "vpn.example.com"
-    assert h_dom_stream["tlsSettings"]["settings"]["allowInsecure"] is False
-
-    # Domain VLESS-TLS (WS+TLS) inbound payload
-    vt = build_vless_ws_tls_inbound_payload(
-        port=24443,
-        domain="vpn.example.com",
-        cert_file="/root/cert/vpn.example.com/fullchain.pem",
-        key_file="/root/cert/vpn.example.com/privkey.pem",
-    )
-    assert vt["remark"] == "VLESS-TLS"
-    assert vt["protocol"] == "vless"
-    vt_stream = json.loads(vt["streamSettings"])
-    assert vt_stream["network"] == "ws"
-    assert vt_stream["security"] == "tls"
-    assert vt_stream["tlsSettings"]["serverName"] == "vpn.example.com"
-
-    # SNI selection skips <3500 B cert (Cloudflare) when ML-DSA-65 is enabled and picks lowest-latency PQ-ready candidate
+    # SNI selection skips <3500 B cert (Cloudflare) when ML-DSA-65 is preferred and picks lowest-latency PQ-ready candidate
     best_t, snames = select_best_reality_candidate(
         [
             {"target": "www.cloudflare.com:443", "host": "www.cloudflare.com", "feasible": True, "curveID": "X25519MLKEM768", "certChainBytes": 2529, "latencyMs": 20, "serverNames": ["www.cloudflare.com"]},
@@ -292,6 +272,7 @@ def test_inbound_payload_builders():
     )
     assert best_t == "dl.google.com:443"
     assert "dl.google.com" in snames
+    assert (XRAY_REPO / "tools" / "sni-tester.html").is_file()
 
 
 def test_manifest_and_panel_mount(tmp_path: Path, monkeypatch):

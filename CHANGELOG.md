@@ -2,6 +2,13 @@
 
 All notable changes to **BlueFalcon Server Xray** are documented here.
 
+## [v1.7] - 2026-12-16
+### Changed
+- **Multi-SNI Reality Default Inbounds (`core/provision.py`, `core/sni_probe.py`, `core/setup_xui.sh`, `install.sh`):** Replaced default Hysteria2 provisioning with **Multi-SNI Reality** (default **`5`** diverse top SNIs, customizable `1–10` or custom CSV list): Inbound #1 binds TCP `443` and Inbounds #2..#N bind random free high TCP ports (`10000–60000`), automatically named with clean short brand names (`Google`, `Amazon`, `AWS`, `Microsoft`, `Nvidia`, `Samsung`, `Sony`, etc.), per-target ML-DSA-65 `>= 3500 B` safety guard, and all attached to unified clients (`User1..User5`, `100 GB`, `30d`, `xtls-rprx-vision`).
+
+### Added
+- **Zero-Install Local-ISP Browser SNI Tester (`tools/sni-tester.html` & `panel_plugin/templates/xray.html`):** Probes SNIs directly from the user's phone or PC browser over their local ISP (2 passes per SNI) and applies the fastest unblocked local SNIs with one click.
+
 ## [v1.6] - 2026-12-15
 ### Changed
 - **Pinned Tested Upstream Release (`core/setup_xui.sh`):** Fresh installations now pin the verified `MHSanaei/3x-ui` release (`v3.12.0`, overridable via `BF_XUI_VERSION`) so initial deployment and template provisioning stay 100% predictable; **Update 3X-UI** continues to upgrade to upstream latest on demand.

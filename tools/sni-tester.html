@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>BlueFalcon Local-ISP Reality SNI Tester</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; }
+  body { margin: 0; background: #0f0f11; color: #f3f4f6; padding: 20px; }
+  .wrap { max-width: 760px; margin: 0 auto; display: flex; flex-direction: column; gap: 16px; }
+  .card { background: #1c1c1e; border: 1px solid #2c2c2e; border-radius: 16px; padding: 20px; }
+  h1 { margin: 0 0 6px; font-size: 20px; }
+  p { margin: 0; font-size: 13px; color: #9ca3af; line-height: 1.5; }
+  .tip { background: #2b220f; border: 1px solid #6b4e16; color: #fde293; border-radius: 12px; padding: 10px 14px; font-size: 12px; }
+  .row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+  button { cursor: pointer; border: 0; border-radius: 10px; padding: 10px 16px; font-weight: 700; font-size: 13px; }
+  .btn-primary { background: #a8c7fa; color: #0f0f11; }
+  .btn-green { background: #81c995; color: #0f0f11; }
+  .btn-muted { background: #2c2c2e; color: #e5e7eb; }
+  button:disabled { opacity: 0.5; cursor: not-allowed; }
+  input { background: #2c2c2e; border: 1px solid #3a3a3c; color: #f3f4f6; border-radius: 10px; padding: 9px 12px; font-size: 13px; }
+  .list { border: 1px solid #2c2c2e; border-radius: 12px; overflow: hidden; background: #141416; }
+  .item { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 11px 14px; border-bottom: 1px solid #242426; font-size: 13px; }
+  .item:last-child { border-bottom: 0; }
+  .mono { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 12px; color: #9ca3af; }
+  .pill { padding: 3px 9px; border-radius: 999px; font-size: 11px; font-weight: 700; }
+  .ok { background: #14331c; color: #81c995; }
+  .bad { background: #3b1a1a; color: #f28b82; }
+  .pq { background: #1a2b4c; color: #a8c7fa; }
+  .cl { background: #2c2c2e; color: #9ca3af; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="card">
+    <h1>🦅 BlueFalcon Local-ISP Reality SNI Tester</h1>
+    <p>Tests which Reality SNIs are unblocked and fastest from <strong>this device's local internet</strong> (works on any phone or PC browser with zero install).</p>
+  </div>
+
+  <div class="tip">Turn your VPN <strong>OFF</strong> before clicking <strong>Run Test</strong> so latency &amp; reachability reflect your real local ISP.</div>
+
+  <div class="card" style="display:flex;flex-direction:column;gap:12px;">
+    <div class="row">
+      <button id="run-btn" class="btn-primary" onclick="runTest()">Run Local ISP Test</button>
+      <button id="copy-btn" class="btn-green" style="display:none" onclick="copyTop()">Copy Top 5 CSV</button>
+      <input id="custom-sni" type="text" placeholder="Add custom SNI (e.g. www.apple.com)" style="flex:1;min-width:190px;">
+      <button class="btn-muted" onclick="addCustom()">+ Add</button>
+    </div>
+    <div id="status" class="mono">Ready — 10 Sanaei Reality candidates loaded.</div>
+    <div id="results" class="list"></div>
+  </div>
+</div>
+
+<script>
+const POOL = [
+  { host: 'dl.google.com', name: 'Google', pq: true },
+  { host: 'www.amazon.com', name: 'Amazon', pq: true },
+  { host: 'aws.amazon.com', name: 'AWS', pq: true },
+  { host: 'www.microsoft.com', name: 'Microsoft', pq: true },
+  { host: 'www.nvidia.com', name: 'Nvidia', pq: true },
+  { host: 'www.samsung.com', name: 'Samsung', pq: true },
+  { host: 'www.sony.com', name: 'Sony', pq: true },
+  { host: 'www.cloudflare.com', name: 'Cloudflare', pq: false },
+  { host: 'www.intel.com', name: 'Intel', pq: false },
+  { host: 'www.amd.com', name: 'AMD', pq: false },
+];
+let ranked = [];
+
+function addCustom() {
+  const inp = document.getElementById('custom-sni');
+  const host = (inp.value || '').trim().replace(/^https?:\/\//i, '').split('/')[0].split(':')[0];
+  if (!host || !host.includes('.')) return;
+  if (!POOL.some(x => x.host.toLowerCase() === host.toLowerCase())) {
+    const shortName = host.replace(/^(www|dl|cdn)\./i, '').split('.')[0];
+    POOL.push({ host, name: shortName.charAt(0).toUpperCase() + shortName.slice(1), pq: true });
+  }
+  inp.value = '';
+  document.getElementById('status').textContent = `Added ${host} (${POOL.length} candidates loaded).`;
+}
+
+async function probeHost(host, timeoutMs = 2600) {
+  let okCount = 0, totalMs = 0;
+  for (let p = 0; p < 2; p++) {
+    const ctrl = new AbortController();
+    const t = setTimeout(() => ctrl.abort(), timeoutMs);
+    const t0 = performance.now();
+    try {
+      await fetch(`https://${host}/?bf_t=${Date.now()}_${p}`, { mode: 'no-cors', cache: 'no-store', signal: ctrl.signal });
+      totalMs += Math.round(performance.now() - t0);
+      okCount++;
+    } catch (_) {}
+    clearTimeout(t);
+  }
+  return { ok: okCount > 0, stable: okCount === 2, avgMs: okCount > 0 ? Math.round(totalMs / okCount) : null };
+}
+
+async function runTest() {
+  const btn = document.getElementById('run-btn');
+  const copyBtn = document.getElementById('copy-btn');
+  const st = document.getElementById('status');
+  const box = document.getElementById('results');
+  btn.disabled = true;
+  st.textContent = `Testing ${POOL.length} SNIs (2 passes each) from your local ISP...`;
+  box.innerHTML = '';
+
+  const out = await Promise.all(POOL.map(async (it) => ({ ...it, ...(await probeHost(it.host)) })));
+  out.sort((a, b) => {
+    if (a.ok !== b.ok) return a.ok ? -1 : 1;
+    if (a.pq !== b.pq) return a.pq ? -1 : 1;
+    return (a.avgMs ?? 99999) - (b.avgMs ?? 99999);
+  });
+  ranked = out;
+
+  box.innerHTML = out.map((r, i) => `
+    <div class="item">
+      <div><strong>${i + 1}. ${r.name}</strong> <span class="mono">${r.host}:443</span></div>
+      <div style="display:flex;gap:6px;align-items:center;">
+        <span class="pill ${r.pq ? 'pq' : 'cl'}">${r.pq ? 'ML-DSA-65' : 'x25519'}</span>
+        <span class="pill ${r.ok ? 'ok' : 'bad'}">${r.ok ? r.avgMs + ' ms' + (r.stable ? '' : ' (1/2)') : 'Blocked / Timeout'}</span>
+      </div>
+    </div>
+  `).join('');
+
+  const okCount = out.filter(x => x.ok).length;
+  st.textContent = `Done: ${okCount} / ${out.length} SNIs reachable from your local ISP.`;
+  if (okCount > 0) {
+    copyBtn.textContent = `Copy Top ${Math.min(5, okCount)} CSV`;
+    copyBtn.style.display = 'inline-block';
+  }
+  btn.disabled = false;
+}
+
+async function copyTop() {
+  const csv = ranked.filter(x => x.ok).slice(0, 5).map(x => `${x.host}:443`).join(',');
+  try {
+    await navigator.clipboard.writeText(csv);
+    document.getElementById('status').textContent = `Copied: ${csv}`;
+  } catch (_) {
+    prompt('Copy these SNIs:', csv);
+  }
+}
+</script>
+</body>
+</html>

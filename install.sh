@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # ==============================================================================
 # BlueFalcon Server Xray — Unified Installer (3X-UI / MHSanaei)
-# Version: v1.6
+# Version: v1.7
 # Install Path: /opt/bluefalcon/xray
 # Global Shortcut: bf-xray
 # ==============================================================================
@@ -13,7 +13,7 @@ readonly XRAY_VERSION_URL="https://raw.githubusercontent.com/bluefalcon2270/blue
 readonly INSTALL_DIR="/opt/bluefalcon/xray"
 readonly BIN_CMD="/usr/local/bin/bf-xray"
 readonly PANEL_SERVICE="bluefalcon-panel"
-readonly FALLBACK_VERSION="v1.6"
+readonly FALLBACK_VERSION="v1.7"
 
 readonly GREEN='\033[0;32m'
 readonly RED='\033[0;31m'
@@ -206,16 +206,24 @@ collect_xray_config() {
 
     echo ""
     local inb_ans=""
-    read_tty "Create Default Inbounds (Reality + Hysteria2)? [y/N]: " inb_ans
+    read_tty "Create Default Multi-SNI Reality Inbounds? [y/N]: " inb_ans
     case "${inb_ans}" in
         [Yy]|[Yy][Ee][Ss])
             CFG_INBOUNDS="1"
-            CFG_REALITY="1"
-            CFG_HY2="1"
             echo ""
-            local rp_in="" rsni_in="" hp_in="" pref_in="" cnt_in="" gb_in="" days_in=""
+            local rc_in="" rp_in="" rsni_in="" pref_in="" cnt_in="" gb_in="" days_in=""
             while true; do
-                read_tty "Reality TCP Port [default: 443]: " rp_in
+                read_tty "Number of Reality Inbounds (1-10) [default: 5]: " rc_in
+                rc_in="${rc_in:-5}"
+                if [[ "${rc_in}" =~ ^[0-9]+$ ]] && (( rc_in >= 1 && rc_in <= 10 )); then
+                    CFG_REALITY_COUNT="${rc_in}"
+                    break
+                fi
+                echo -e "${RED}[✖] Must be between 1 and 10.${NC}"
+            done
+
+            while true; do
+                read_tty "Primary Reality TCP Port (#1) [default: 443]: " rp_in
                 rp_in="${rp_in:-443}"
                 if [[ "${rp_in}" =~ ^[0-9]+$ ]] && (( rp_in >= 1 && rp_in <= 65535 )); then
                     CFG_REALITY_PORT="${rp_in}"
@@ -224,18 +232,8 @@ collect_xray_config() {
                 echo -e "${RED}[✖] Port must be between 1 and 65535.${NC}"
             done
 
-            read_tty "Reality SNI [default: auto (fastest Sanaei SNI)]: " rsni_in
-            CFG_REALITY_SNI="${rsni_in:-auto}"
-
-            while true; do
-                read_tty "Hysteria2 UDP Port [default: random]: " hp_in
-                hp_in="${hp_in:-random}"
-                if [[ "${hp_in,,}" == "random" || "${hp_in,,}" == "auto" ]] || ([[ "${hp_in}" =~ ^[0-9]+$ ]] && (( hp_in >= 1 && hp_in <= 65535 ))); then
-                    CFG_HY2_PORT="${hp_in}"
-                    break
-                fi
-                echo -e "${RED}[✖] Enter 'random' or a port between 1 and 65535.${NC}"
-            done
+            read_tty "Reality SNIs [default: auto (Top ${CFG_REALITY_COUNT} diverse Sanaei SNIs), or comma-separated]: " rsni_in
+            CFG_REALITY_SNIS="${rsni_in:-auto}"
 
             read_tty "Initial Users Prefix [default: User]: " pref_in
             CFG_PREFIX="${pref_in:-User}"
@@ -273,8 +271,6 @@ collect_xray_config() {
             ;;
         *)
             CFG_INBOUNDS="0"
-            CFG_REALITY="0"
-            CFG_HY2="0"
             ;;
     esac
 }
@@ -282,8 +278,8 @@ collect_xray_config() {
 main() {
     local latest_ver local_ver is_installed=0
     CFG_PORT="" CFG_USER="admin" CFG_PASS="admin" CFG_PATH="bluefalcon" CFG_DOMAIN=""
-    CFG_INBOUNDS="0" CFG_REALITY="1" CFG_REALITY_PORT="443" CFG_REALITY_SNI="auto"
-    CFG_HY2="1" CFG_HY2_PORT="random" CFG_PREFIX="User" CFG_COUNT="5" CFG_GB="100" CFG_DAYS="30"
+    CFG_INBOUNDS="0" CFG_REALITY_COUNT="5" CFG_REALITY_PORT="443" CFG_REALITY_SNIS="auto"
+    CFG_PREFIX="User" CFG_COUNT="5" CFG_GB="100" CFG_DAYS="30"
 
     latest_ver="$(fetch_latest_version)"
     local_ver="$(get_local_version)"
@@ -306,11 +302,9 @@ main() {
                 "${BF_XRAY_PATH:-bluefalcon}" \
                 "${BF_XRAY_DOMAIN:-}" \
                 "${BF_XRAY_INBOUNDS:-0}" \
-                "${BF_XRAY_REALITY:-1}" \
+                "${BF_XRAY_REALITY_COUNT:-5}" \
                 "${BF_XRAY_REALITY_PORT:-443}" \
-                "${BF_XRAY_REALITY_SNI:-auto}" \
-                "${BF_XRAY_HY2:-1}" \
-                "${BF_XRAY_HY2_PORT:-random}" \
+                "${BF_XRAY_REALITY_SNIS:-auto}" \
                 "${BF_XRAY_PREFIX:-User}" \
                 "${BF_XRAY_COUNT:-5}" \
                 "${BF_XRAY_GB:-100}" \
@@ -382,8 +376,8 @@ main() {
         echo ""
         bash "${INSTALL_DIR}/core/setup_xui.sh" install \
             "${CFG_PORT}" "${CFG_USER}" "${CFG_PASS}" "${CFG_PATH}" "${CFG_DOMAIN}" \
-            "${CFG_INBOUNDS}" "${CFG_REALITY}" "${CFG_REALITY_PORT}" "${CFG_REALITY_SNI}" \
-            "${CFG_HY2}" "${CFG_HY2_PORT}" "${CFG_PREFIX}" "${CFG_COUNT}" "${CFG_GB}" "${CFG_DAYS}" || true
+            "${CFG_INBOUNDS}" "${CFG_REALITY_COUNT}" "${CFG_REALITY_PORT}" "${CFG_REALITY_SNIS}" \
+            "${CFG_PREFIX}" "${CFG_COUNT}" "${CFG_GB}" "${CFG_DAYS}" || true
     fi
 
     echo -e "\n${GREEN}[✔]${NC} BlueFalcon Server Xray ($(get_local_version)) ready! Use '${CYAN}bf-xray${NC}' anytime."

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # ==============================================================================
 # BlueFalcon Server Xray — 3X-UI (MHSanaei) Shared Core Engine
-# Version: v1.6
+# Version: v1.7
 # Invoked by install.sh, cli.sh (bf-xray), and panel_plugin/routes.py.
 # ==============================================================================
 
@@ -109,15 +109,13 @@ action_install() {
     local base_path="${4:-bluefalcon}"
     local domain="${5:-}"
     local create_inbounds="${6:-0}"
-    local enable_reality="${7:-1}"
+    local reality_count="${7:-5}"
     local reality_port="${8:-443}"
-    local reality_sni="${9:-auto}"
-    local enable_hy2="${10:-1}"
-    local hy2_port="${11:-random}"
-    local bulk_prefix="${12:-User}"
-    local bulk_count="${13:-5}"
-    local bulk_gb="${14:-100}"
-    local bulk_days="${15:-30}"
+    local reality_snis="${9:-auto}"
+    local bulk_prefix="${10:-User}"
+    local bulk_count="${11:-5}"
+    local bulk_gb="${12:-100}"
+    local bulk_days="${13:-30}"
 
     if [[ ! "${port}" =~ ^[0-9]+$ ]] || (( port < 1024 || port > 65535 )); then
         echo -e "${RED}[✖] Invalid 3X-UI panel port: ${port} (1024–65535).${NC}"
@@ -200,21 +198,19 @@ action_install() {
         exit 1
     fi
 
-    # Optional Default Inbounds + Bulk Initial Users
+    # Optional Multi-SNI Reality Inbounds + Unified Initial Users
     if [[ "${create_inbounds}" == "1" ]]; then
         local -a prov_args=(
             --username "${user}"
             --password "${pass}"
+            --reality-count "${reality_count}"
+            --reality-port "${reality_port}"
+            --reality-snis "${reality_snis}"
             --prefix "${bulk_prefix}"
             --count "${bulk_count}"
             --traffic-gb "${bulk_gb}"
             --exp-days "${bulk_days}"
         )
-        [[ "${enable_reality}" == "1" ]] && prov_args+=(--reality --reality-port "${reality_port}" --reality-sni "${reality_sni}")
-        [[ "${enable_hy2}" == "1" ]] && prov_args+=(--hysteria2 --hy2-port "${hy2_port}")
-        if [[ -n "${domain}" && -f "${CERT_ROOT}/${domain}/fullchain.pem" ]]; then
-            prov_args+=(--vless-tls --domain "${domain}")
-        fi
         echo ""
         (cd "${MODULE_DIR}" && python3 -m core.provision "${prov_args[@]}") || true
         systemctl restart x-ui >/dev/null 2>&1 || true

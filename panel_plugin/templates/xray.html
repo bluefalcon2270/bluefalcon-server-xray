@@ -83,7 +83,7 @@
     <div class="material-card p-6 space-y-5">
         <div>
             <h3 class="text-base font-bold text-white">Deploy 3X-UI (MHSanaei Xray Core)</h3>
-            <p class="text-xs text-gray-400 mt-1">Installs the tested 3X-UI release with your credentials, base path, optional Domain SSL, and optional ready-to-use Reality + Hysteria2 template.</p>
+            <p class="text-xs text-gray-400 mt-1">Installs the tested 3X-UI release with your credentials, base path, optional Domain SSL, and optional Multi-SNI Reality inbounds + unified users.</p>
         </div>
 
         <form onsubmit="submitXrayInstall(event)" class="space-y-4">
@@ -111,38 +111,47 @@
                 <input type="text" name="domain" placeholder="Leave blank for HTTP, or enter e.g. xray.example.com" class="w-full px-3.5 py-2.5 rounded-xl font-mono text-sm">
             </div>
 
-            <!-- Collapsible Optional Template Inbounds & Unified Users Toggle (OFF by default) -->
+            <!-- Collapsible Optional Multi-SNI Reality Inbounds & Unified Users Toggle (OFF by default) -->
             <div class="pt-3 border-t border-[#2C2C2E] space-y-3">
                 <label class="inline-flex items-center gap-2.5 cursor-pointer select-none">
                     <input id="inst-create-inb" type="checkbox" onchange="document.getElementById('inst-inb-fields').classList.toggle('hidden', !this.checked)" class="rounded">
-                    <span class="text-xs font-bold text-gray-200">Create Default Inbounds (Reality TCP 443 + Hysteria2 Random UDP) &amp; Unified Users</span>
+                    <span class="text-xs font-bold text-gray-200">Create Multi-SNI Reality Inbounds (TCP 443 + Random Ports) &amp; Unified Users</span>
                 </label>
 
-                <div id="inst-inb-fields" class="hidden grid grid-cols-1 md:grid-cols-4 gap-3 pt-2">
-                    <div>
-                        <label class="block text-[11px] text-gray-400 mb-1">Reality SNI</label>
-                        <input type="text" name="reality_sni" value="auto" list="sanaei-sni-list" class="w-full px-3 py-2 rounded-xl font-mono text-xs">
-                    </div>
-                    <div>
-                        <label class="block text-[11px] text-gray-400 mb-1">Hysteria2 UDP Port</label>
-                        <input type="text" name="hy2_port" value="random" class="w-full px-3 py-2 rounded-xl font-mono text-xs">
-                    </div>
-                    <div>
-                        <label class="block text-[11px] text-gray-400 mb-1">User Prefix</label>
-                        <input type="text" name="prefix" value="User" class="w-full px-3 py-2 rounded-xl text-xs">
-                    </div>
-                    <div class="grid grid-cols-3 gap-1.5">
+                <div id="inst-inb-fields" class="hidden space-y-3 pt-2">
+                    <div class="grid grid-cols-1 md:grid-cols-4 gap-3 items-end">
                         <div>
-                            <label class="block text-[11px] text-gray-400 mb-1">Count</label>
-                            <input type="number" name="count" value="5" min="1" max="100" class="w-full px-2 py-2 rounded-xl font-mono text-xs text-center">
+                            <label class="block text-[11px] text-gray-400 mb-1">Reality Count (1–10)</label>
+                            <input id="inst-r-count" type="number" name="reality_count" value="5" min="1" max="10" class="w-full px-3 py-2 rounded-xl font-mono text-xs">
                         </div>
                         <div>
-                            <label class="block text-[11px] text-gray-400 mb-1">GB</label>
-                            <input type="number" name="traffic_gb" value="100" min="0" class="w-full px-2 py-2 rounded-xl font-mono text-xs text-center">
+                            <label class="block text-[11px] text-gray-400 mb-1">Primary Port (#1)</label>
+                            <input type="number" name="reality_port" value="443" min="1" max="65535" class="w-full px-3 py-2 rounded-xl font-mono text-xs">
+                        </div>
+                        <div class="md:col-span-2">
+                            <div class="flex items-center justify-between mb-1">
+                                <label class="block text-[11px] text-gray-400">Reality SNIs (auto or comma-separated)</label>
+                                <button type="button" onclick="openLocalSniModal()" class="text-[11px] font-bold text-[#A8C7FA] hover:underline">Test Local ISP SNIs</button>
+                            </div>
+                            <input id="inst-r-snis" type="text" name="reality_snis" value="auto" class="w-full px-3 py-2 rounded-xl font-mono text-xs">
+                        </div>
+                    </div>
+                    <div class="grid grid-cols-2 md:grid-cols-4 gap-3">
+                        <div>
+                            <label class="block text-[11px] text-gray-400 mb-1">User Prefix</label>
+                            <input type="text" name="prefix" value="User" class="w-full px-3 py-2 rounded-xl text-xs">
                         </div>
                         <div>
-                            <label class="block text-[11px] text-gray-400 mb-1">Days</label>
-                            <input type="number" name="exp_days" value="30" min="0" class="w-full px-2 py-2 rounded-xl font-mono text-xs text-center">
+                            <label class="block text-[11px] text-gray-400 mb-1">Users Count</label>
+                            <input type="number" name="count" value="5" min="1" max="100" class="w-full px-3 py-2 rounded-xl font-mono text-xs">
+                        </div>
+                        <div>
+                            <label class="block text-[11px] text-gray-400 mb-1">Traffic (GB, 0=∞)</label>
+                            <input type="number" name="traffic_gb" value="100" min="0" class="w-full px-3 py-2 rounded-xl font-mono text-xs">
+                        </div>
+                        <div>
+                            <label class="block text-[11px] text-gray-400 mb-1">Expiry (Days)</label>
+                            <input type="number" name="exp_days" value="30" min="0" class="w-full px-3 py-2 rounded-xl font-mono text-xs">
                         </div>
                     </div>
                 </div>
@@ -152,12 +161,26 @@
         </form>
     </div>
 
-    <datalist id="sanaei-sni-list">
-        <option value="auto">Auto (Fastest ML-DSA-65 Ready SNI)</option>
-        {% for cand in sni_candidates %}
-        <option value="{{ cand }}"></option>
-        {% endfor %}
-    </datalist>
+    <!-- Local-ISP Browser SNI Tester Modal -->
+    <div id="local-sni-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/80 backdrop-blur-sm p-4" onclick="closeLocalSniModal()">
+        <div class="bg-[#1C1C1E] border border-[#2C2C2E] rounded-2xl max-w-2xl w-full p-6 space-y-4 shadow-2xl" onclick="event.stopPropagation()">
+            <div class="flex items-center justify-between">
+                <div>
+                    <h3 class="text-base font-bold text-white">Local-ISP Reality SNI Tester</h3>
+                    <p class="text-xs text-gray-400 mt-0.5">Probes SNIs directly from <strong class="text-gray-200">this phone/PC's internet</strong>. Turn VPN <strong class="text-[#FDE293]">OFF</strong> before running.</p>
+                </div>
+                <button type="button" onclick="closeLocalSniModal()" class="text-gray-400 hover:text-white text-xl leading-none px-2">&times;</button>
+            </div>
+            <div class="flex flex-wrap items-center gap-2.5">
+                <button type="button" id="local-sni-run-btn" onclick="runLocalSniTest()" class="px-4 py-2 rounded-xl bg-[#A8C7FA] hover:bg-[#8AB4F8] text-[#0F0F11] text-xs font-bold transition">Run Local ISP Test</button>
+                <button type="button" id="local-sni-apply-btn" onclick="applyTopLocalSnis()" class="hidden px-4 py-2 rounded-xl bg-[#81C995] hover:bg-[#6BB880] text-[#0F0F11] text-xs font-bold transition">Use Top Unblocked SNIs</button>
+                <span id="local-sni-status" class="text-xs text-gray-400"></span>
+            </div>
+            <div id="local-sni-results" class="max-h-80 overflow-y-auto divide-y divide-[#2C2C2E] border border-[#2C2C2E] rounded-xl bg-[#141416] text-xs">
+                <div class="p-4 text-center text-gray-500">Click "Run Local ISP Test" to measure reachability &amp; latency from your local connection.</div>
+            </div>
+        </div>
+    </div>
     {% endif %}
 </div>
 
@@ -215,16 +238,109 @@ function submitXrayInstall(ev) {
         base_path: f.base_path.value,
         domain: f.domain.value,
         create_inbounds: createInb,
-        enable_reality: true,
-        reality_port: 443,
-        reality_sni: f.reality_sni.value || 'auto',
-        enable_hy2: true,
-        hy2_port: f.hy2_port.value || 'random',
+        reality_count: f.reality_count.value || 5,
+        reality_port: f.reality_port.value || 443,
+        reality_snis: f.reality_snis.value || 'auto',
         prefix: f.prefix.value || 'User',
         count: f.count.value || 5,
         traffic_gb: f.traffic_gb.value || 100,
         exp_days: f.exp_days.value || 30,
     });
+}
+
+const LOCAL_SNI_POOL = [
+    { host: 'dl.google.com', name: 'Google', pq: true },
+    { host: 'www.amazon.com', name: 'Amazon', pq: true },
+    { host: 'aws.amazon.com', name: 'AWS', pq: true },
+    { host: 'www.microsoft.com', name: 'Microsoft', pq: true },
+    { host: 'www.nvidia.com', name: 'Nvidia', pq: true },
+    { host: 'www.samsung.com', name: 'Samsung', pq: true },
+    { host: 'www.sony.com', name: 'Sony', pq: true },
+    { host: 'www.cloudflare.com', name: 'Cloudflare', pq: false },
+    { host: 'www.intel.com', name: 'Intel', pq: false },
+    { host: 'www.amd.com', name: 'AMD', pq: false },
+];
+let lastLocalSniRanked = [];
+
+function openLocalSniModal() {
+    const m = document.getElementById('local-sni-modal');
+    if (m) { m.classList.remove('hidden'); m.classList.add('flex'); }
+}
+function closeLocalSniModal() {
+    const m = document.getElementById('local-sni-modal');
+    if (m) { m.classList.add('hidden'); m.classList.remove('flex'); }
+}
+async function probeOneBrowserSni(host, timeoutMs) {
+    let okCount = 0, totalMs = 0;
+    for (let p = 0; p < 2; p++) {
+        const ctrl = new AbortController();
+        const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+        const t0 = performance.now();
+        try {
+            await fetch(`https://${host}/?bf_t=${Date.now()}_${p}`, { mode: 'no-cors', cache: 'no-store', signal: ctrl.signal });
+            totalMs += Math.round(performance.now() - t0);
+            okCount++;
+        } catch (_) {}
+        clearTimeout(timer);
+    }
+    return { ok: okCount > 0, stable: okCount === 2, avgMs: okCount > 0 ? Math.round(totalMs / okCount) : null };
+}
+async function runLocalSniTest() {
+    const box = document.getElementById('local-sni-results');
+    const st = document.getElementById('local-sni-status');
+    const btn = document.getElementById('local-sni-run-btn');
+    const applyBtn = document.getElementById('local-sni-apply-btn');
+    btn.disabled = true;
+    st.textContent = 'Probing 10 SNIs (2 passes each) from your browser...';
+    box.innerHTML = '<div class="p-4 text-center text-gray-400">Testing reachability &amp; latency from your local ISP...</div>';
+
+    const results = await Promise.all(LOCAL_SNI_POOL.map(async (item) => {
+        const r = await probeOneBrowserSni(item.host, 2500);
+        return { ...item, ...r };
+    }));
+    results.sort((a, b) => {
+        if (a.ok !== b.ok) return a.ok ? -1 : 1;
+        if (a.pq !== b.pq) return a.pq ? -1 : 1;
+        return (a.avgMs ?? 99999) - (b.avgMs ?? 99999);
+    });
+    lastLocalSniRanked = results;
+
+    box.innerHTML = results.map((r, i) => {
+        const badge = r.ok
+            ? `<span class="px-2 py-0.5 rounded-full bg-[#14331C] text-[#81C995] font-bold">${r.avgMs} ms${r.stable ? '' : ' (1/2)'}</span>`
+            : '<span class="px-2 py-0.5 rounded-full bg-[#3B1A1A] text-[#F28B82] font-bold">Blocked / Timeout</span>';
+        const pqBadge = r.pq
+            ? '<span class="px-2 py-0.5 rounded-full bg-[#1A2B4C] text-[#A8C7FA] text-[10px]">ML-DSA-65</span>'
+            : '<span class="px-2 py-0.5 rounded-full bg-[#2C2C2E] text-gray-400 text-[10px]">x25519</span>';
+        return `<div class="px-4 py-2.5 flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2.5 min-w-0">
+                <span class="text-gray-500 font-mono w-5">${i + 1}.</span>
+                <span class="font-bold text-gray-100 w-24">${r.name}</span>
+                <span class="font-mono text-gray-400 truncate">${r.host}:443</span>
+            </div>
+            <div class="flex items-center gap-2 shrink-0">${pqBadge}${badge}</div>
+        </div>`;
+    }).join('');
+
+    const okList = results.filter(r => r.ok);
+    st.textContent = `${okList.length} / ${results.length} SNIs reachable from your local ISP.`;
+    const want = Math.max(1, Math.min(10, parseInt(document.getElementById('inst-r-count')?.value || '5', 10) || 5));
+    if (okList.length > 0) {
+        applyBtn.textContent = `Use Top ${Math.min(want, okList.length)} Local SNIs`;
+        applyBtn.classList.remove('hidden');
+    } else {
+        applyBtn.classList.add('hidden');
+    }
+    btn.disabled = false;
+}
+function applyTopLocalSnis() {
+    const want = Math.max(1, Math.min(10, parseInt(document.getElementById('inst-r-count')?.value || '5', 10) || 5));
+    const picks = lastLocalSniRanked.filter(r => r.ok).slice(0, want).map(r => `${r.host}:443`);
+    if (picks.length > 0) {
+        document.getElementById('inst-r-snis').value = picks.join(',');
+        document.getElementById('inst-r-count').value = picks.length;
+    }
+    closeLocalSniModal();
 }
 </script>
 {% endblock %}

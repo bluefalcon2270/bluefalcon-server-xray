@@ -103,8 +103,10 @@ def create_blueprint(app: Flask) -> Blueprint:
                 return jsonify({"ok": False, "error": conflict}), 409
 
             create_inb = "1" if str(payload.get("create_inbounds") or "").lower() in {"1", "true", "yes", "on"} else "0"
-            en_reality = "1" if str(payload.get("enable_reality", "1")).lower() in {"1", "true", "yes", "on"} else "0"
-            en_hy2 = "1" if str(payload.get("enable_hy2", "1")).lower() in {"1", "true", "yes", "on"} else "0"
+            try:
+                r_count = max(1, min(10, int(payload.get("reality_count") or 5)))
+            except ValueError:
+                return jsonify({"ok": False, "error": "Reality inbound count must be between 1 and 10."}), 400
 
             r_port_raw = str(payload.get("reality_port") or "443").strip()
             try:
@@ -113,12 +115,7 @@ def create_blueprint(app: Flask) -> Blueprint:
                     raise ValueError
             except ValueError:
                 r_port = 443
-            r_sni = str(payload.get("reality_sni") or "auto").strip() or "auto"
-
-            hy_port_raw = str(payload.get("hy2_port") or "random").strip().lower() or "random"
-            if hy_port_raw not in {"random", "auto", "0"}:
-                if not (hy_port_raw.isdigit() and 1 <= int(hy_port_raw) <= 65535):
-                    return jsonify({"ok": False, "error": "Hysteria2 port must be 'random' or 1–65535."}), 400
+            r_snis = str(payload.get("reality_snis") or "auto").strip() or "auto"
 
             prefix = str(payload.get("prefix") or "User").strip() or "User"
             if not _PREFIX_RE.match(prefix):
@@ -142,11 +139,9 @@ def create_blueprint(app: Flask) -> Blueprint:
                     base_path,
                     domain,
                     create_inb,
-                    en_reality,
+                    str(r_count),
                     str(r_port),
-                    r_sni,
-                    en_hy2,
-                    hy_port_raw,
+                    r_snis,
                     prefix,
                     str(count),
                     str(traffic_gb),

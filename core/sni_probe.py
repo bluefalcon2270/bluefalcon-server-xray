@@ -1,9 +1,10 @@
-"""Parallel TLS 1.3 + ALPN h2 Reality SNI latency benchmark (Sanaei candidate pool)."""
+"""Parallel TLS 1.3 + ALPN h2 Reality SNI latency benchmark, diversity ranking & short brand naming."""
 
 from __future__ import annotations
 
 import json
 import os
+import re
 import socket
 import ssl
 import sys
@@ -25,6 +26,47 @@ SANAEI_SNI_CANDIDATES: list[str] = [
     "www.microsoft.com:443",
     "www.sony.com:443",
 ]
+
+SNI_SHORT_NAMES: dict[str, str] = {
+    "dl.google.com": "Google",
+    "www.nvidia.com": "Nvidia",
+    "www.amd.com": "AMD",
+    "aws.amazon.com": "AWS",
+    "www.intel.com": "Intel",
+    "www.cloudflare.com": "Cloudflare",
+    "www.amazon.com": "Amazon",
+    "www.samsung.com": "Samsung",
+    "www.microsoft.com": "Microsoft",
+    "www.sony.com": "Sony",
+}
+
+# Provider/ASN diversity groups so Top-N auto-selection prefers distinct networks first
+SNI_PROVIDER_GROUP: dict[str, str] = {
+    "dl.google.com": "google",
+    "www.amazon.com": "amazon",
+    "aws.amazon.com": "amazon",
+    "www.microsoft.com": "microsoft",
+    "www.nvidia.com": "nvidia",
+    "www.samsung.com": "samsung",
+    "www.sony.com": "sony",
+    "www.cloudflare.com": "cloudflare",
+    "www.intel.com": "intel",
+    "www.amd.com": "amd",
+}
+
+
+def sni_short_name(target: str) -> str:
+    """Convert a Reality SNI target (e.g. `dl.google.com:443`) into a crisp short brand name (`Google`)."""
+    host = target.split(":")[0].strip().lower()
+    if host in SNI_SHORT_NAMES:
+        return SNI_SHORT_NAMES[host]
+    cleaned = re.sub(r"^(www|dl|cdn|m|api|static|assets|p-nt-www)\.", "", host)
+    label = cleaned.split(".")[0] if cleaned else "Reality"
+    if not label:
+        return "Reality"
+    if len(label) <= 3 and label.isalpha():
+        return label.upper()
+    return label.capitalize()
 
 
 def probe_single_sni(target: str, timeout: float = 2.2) -> dict[str, Any]:
@@ -66,13 +108,14 @@ def benchmark_snis(
     if os.environ.get("BF_XRAY_DISABLE_PROBE") == "1":
         return [
             {
-                "target": FALLBACK_SNI,
-                "host": FALLBACK_SNI.split(":")[0],
+                "target": c,
+                "host": c.split(":")[0],
                 "feasible": True,
                 "tls": "TLSv1.3",
                 "alpn": "h2",
-                "latency_ms": 50.0,
+                "latency_ms": 50.0 + idx * 10.0,
             }
+            for idx, c in enumerate(candidates or SANAEI_SNI_CANDIDATES)
         ]
 
     pool = candidates or SANAEI_SNI_CANDIDATES
@@ -98,6 +141,65 @@ def pick_best_sni(timeout: float = 2.2) -> tuple[str, list[dict[str, Any]]]:
         if r["feasible"]:
             return str(r["target"]), results
     return FALLBACK_SNI, results
+
+
+def select_top_diverse_snis(
+    results: list[dict[str, Any]],
+    count: int = 5,
+    prefer_pq_cert_bytes: bool = True,
+) -> list[dict[str, Any]]:
+    """Select Top-N diverse feasible SNIs ranked by ML-DSA-65 cert readiness, PQ curve, diversity, and latency."""
+    want = max(1, min(10, int(count)))
+    feasible = [r for r in results if r.get("feasible")]
+    if not feasible:
+        return [
+            {
+                "target": c,
+                "host": c.split(":")[0],
+                "serverNames": [c.split(":")[0]],
+                "certChainBytes": 4351,
+                "feasible": True,
+            }
+            for c in SANAEI_SNI_CANDIDATES[:want]
+        ]
+
+    def _score(r: dict[str, Any]) -> tuple[int, int, float]:
+        cbytes = int(r.get("certChainBytes") or r.get("cert_bytes") or 0)
+        # If scanner provided certChainBytes, prefer >= 3500 B (ML-DSA-65 ready) first
+        pq_cert_rank = 0 if (not prefer_pq_cert_bytes or cbytes == 0 or cbytes >= 3500) else 1
+        curve = str(r.get("curveID") or r.get("curve") or "")
+        pq_curve_rank = 0 if "MLKEM" in curve.upper() else 1
+        lat_raw = r.get("latencyMs") if r.get("latencyMs") is not None else r.get("latency_ms")
+        lat = float(lat_raw) if lat_raw is not None else 999999.0
+        return (pq_cert_rank, pq_curve_rank, lat)
+
+    ranked = sorted(feasible, key=_score)
+    chosen: list[dict[str, Any]] = []
+    seen_targets: set[str] = set()
+    seen_groups: set[str] = set()
+
+    # Pass 1: pick fastest from distinct provider/CDN groups first (max resilience)
+    for r in ranked:
+        t = str(r.get("target") or "").strip().lower()
+        h = str(r.get("host") or t.split(":")[0]).strip().lower()
+        grp = SNI_PROVIDER_GROUP.get(h, h)
+        if t and t not in seen_targets and grp not in seen_groups:
+            chosen.append(r)
+            seen_targets.add(t)
+            seen_groups.add(grp)
+            if len(chosen) >= want:
+                return chosen
+
+    # Pass 2: fill any remaining slots from the remaining fastest feasible candidates
+    for r in ranked:
+        t = str(r.get("target") or "").strip().lower()
+        if t and t not in seen_targets:
+            chosen.append(r)
+            seen_targets.add(t)
+            if len(chosen) >= want:
+                break
+
+    return chosen
 
 
 def _cli_main(argv: list[str]) -> int:
