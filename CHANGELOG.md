@@ -2,6 +2,14 @@
 
 All notable changes to **BlueFalcon Server Xray** are documented here.
 
+## [v1.6] - 2026-12-15
+### Changed
+- **Pinned Tested Upstream Release (`core/setup_xui.sh`):** Fresh installations now pin the verified `MHSanaei/3x-ui` release (`v3.12.0`, overridable via `BF_XUI_VERSION`) so initial deployment and template provisioning stay 100% predictable; **Update 3X-UI** continues to upgrade to upstream latest on demand.
+- **Ultra-Clean Panel Launcher Tab (`panel_plugin/templates/xray.html` & `routes.py`):** Simplified the installed `Xray` tab in BlueFalcon Web Panel to a single clean **Status & Launcher Card** (Running/Stopped, Xray version, SSL badge, Port, Base Path, Inbounds & Clients counts, Access URL with Copy button, `Open 3X-UI Panel ↗`, `Start / Stop 3X-UI`, `Update 3X-UI`, `Remove 3X-UI`), leaving day-to-day Xray management to 3X-UI itself and SSH recovery to `bf-xray`.
+
+### Added
+- Added unique `client_count` summary reading from 3X-UI v3's `clients` table (`core/xui_db.py`).
+
 ## [v1.5] - 2026-12-15
 ### Fixed
 - **3X-UI v3.12 Exact Schema Alignment (`core/xui_db.py`, `core/provision.py`):** Fixed remark template setting key to `remarkTemplate = {{INBOUND}}` (v3.12 renamed `remarkModel` to `remarkTemplate`), fixed `tgId: 0` (`int64`) in `model.Client` unified client payloads, and switched bulk creation to atomic `POST /panel/api/clients/bulkCreate` (with per-client `/panel/api/clients/add` fallback).

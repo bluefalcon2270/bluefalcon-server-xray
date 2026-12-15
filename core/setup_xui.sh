@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # ==============================================================================
 # BlueFalcon Server Xray — 3X-UI (MHSanaei) Shared Core Engine
-# Version: v1.5
+# Version: v1.6
 # Invoked by install.sh, cli.sh (bf-xray), and panel_plugin/routes.py.
 # ==============================================================================
 
@@ -11,6 +11,7 @@ SCRIPT_DIR="$(cd "$(dirname "$(readlink -f "$0")")" && pwd)"
 MODULE_DIR="$(cd "${SCRIPT_DIR}/.." && pwd)"
 readonly MODULE_DIR
 readonly XUI_INSTALL_URL="https://raw.githubusercontent.com/mhsanaei/3x-ui/master/install.sh"
+readonly TESTED_XUI_VERSION="v3.12.0"
 readonly XUI_BIN="/usr/local/x-ui/x-ui"
 readonly XUI_DB="/etc/x-ui/x-ui.db"
 readonly CERT_ROOT="/root/cert"
@@ -138,7 +139,8 @@ action_install() {
     apt-get update -y
     apt-get install -y curl wget tar sqlite3 openssl python3 cron socat
 
-    echo -e "${CYAN}[*]${NC} Installing official 3X-UI (MHSanaei)..."
+    local target_xui_ver="${BF_XUI_VERSION:-${TESTED_XUI_VERSION}}"
+    echo -e "${CYAN}[*]${NC} Installing official 3X-UI (MHSanaei ${target_xui_ver})..."
     local tmp_xui
     tmp_xui="$(mktemp /tmp/bf-3xui-install-XXXXXX.sh)"
     if ! curl -fsSL --max-time 30 "${XUI_INSTALL_URL}" -o "${tmp_xui}"; then
@@ -149,8 +151,8 @@ action_install() {
     chmod +x "${tmp_xui}"
 
     # Answer "n" to interactive port prompt so MHSanaei's script finishes cleanly without hanging,
-    # then immediately configure exact port, user, pass & webBasePath via `x-ui setting`.
-    printf 'n\n' | bash "${tmp_xui}" || true
+    # then immediately configure exact port, user, pass & webBasePath via /usr/local/x-ui/x-ui setting.
+    printf 'n\n' | bash "${tmp_xui}" "${target_xui_ver}" || true
     rm -f "${tmp_xui}"
 
     if [[ ! -x "${XUI_BIN}" ]]; then

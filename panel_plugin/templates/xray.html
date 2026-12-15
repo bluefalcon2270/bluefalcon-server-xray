@@ -3,49 +3,70 @@
 {% block header_title %}Xray (3X-UI){% endblock %}
 
 {% block content %}
-<div class="max-w-6xl space-y-6">
+<div class="max-w-4xl space-y-6">
     <div id="xray-alert" class="hidden px-4 py-3 rounded-xl text-sm font-medium"></div>
 
     {% if xray and xray.is_installed %}
-    <!-- Top Status Banner & Quick Launch -->
-    <div class="bg-gradient-to-r from-[#1A2B4C] to-[#0B2559] rounded-2xl p-6 shadow-lg border border-[#2A3B6C] space-y-4 text-[#A8C7FA]">
-        <div class="flex flex-wrap justify-between items-start gap-4">
-            <div class="space-y-2">
-                <div class="flex flex-wrap items-center gap-3">
-                    <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold {% if xray.running %}bg-[#14331C] text-[#81C995]{% else %}bg-[#3B1A1A] text-[#F28B82]{% endif %}">
-                        <span class="w-2 h-2 rounded-full {% if xray.running %}bg-[#81C995]{% else %}bg-[#F28B82]{% endif %}"></span>
-                        {{ 'Running' if xray.running else 'Stopped' }}
-                    </span>
-                    <span class="text-xs font-mono px-2.5 py-1 rounded-full bg-[#13213D] text-gray-200 border border-[#2A3B6C]">3X-UI (MHSanaei) · Xray {{ xray.xray_version }}</span>
-                    {% if xray.ssl_enabled %}
-                    <span class="text-xs font-semibold px-2.5 py-1 rounded-full bg-[#14331C] text-[#81C995]">HTTPS SSL ({{ xray.domain or 'Cert Active' }})</span>
-                    {% else %}
-                    <span class="text-xs font-semibold px-2.5 py-1 rounded-full bg-[#2C2C2E] text-gray-300">HTTP</span>
-                    {% endif %}
-                </div>
-                <div class="flex flex-wrap items-center gap-5 text-sm">
-                    <div>Port: <span class="text-white font-mono font-bold">{{ xray.port }}</span></div>
-                    <div>Path: <span class="text-white font-mono font-bold">{{ xray.web_base_path }}</span></div>
-                    <div>Inbounds: <span class="text-white font-bold">{{ xray.inbound_count }}</span></div>
-                </div>
-                {% if xray.access_url %}
-                <div class="text-xs text-gray-300">
-                    Panel URL: <a href="{{ xray.access_url }}" target="_blank" rel="noopener" class="font-mono text-[#A8C7FA] hover:underline break-all">{{ xray.access_url }}</a>
-                </div>
+    <!-- Minimal 3X-UI Status & Launcher Card -->
+    <div class="bg-gradient-to-r from-[#1A2B4C] to-[#0B2559] rounded-2xl p-6 sm:p-7 shadow-lg border border-[#2A3B6C] space-y-6 text-[#A8C7FA]">
+        <div class="flex flex-wrap items-center justify-between gap-4">
+            <div class="flex flex-wrap items-center gap-2.5">
+                <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold {% if xray.running %}bg-[#14331C] text-[#81C995]{% else %}bg-[#3B1A1A] text-[#F28B82]{% endif %}">
+                    <span class="w-2 h-2 rounded-full {% if xray.running %}bg-[#81C995]{% else %}bg-[#F28B82]{% endif %}"></span>
+                    {{ 'Running' if xray.running else 'Stopped' }}
+                </span>
+                <span class="text-xs font-mono px-2.5 py-1 rounded-full bg-[#13213D] text-gray-200 border border-[#2A3B6C]">3X-UI (MHSanaei) · Xray {{ xray.xray_version }}</span>
+                {% if xray.ssl_enabled %}
+                <span class="text-xs font-semibold px-2.5 py-1 rounded-full bg-[#14331C] text-[#81C995]">HTTPS SSL{% if xray.domain %} ({{ xray.domain }}){% endif %}</span>
+                {% else %}
+                <span class="text-xs font-semibold px-2.5 py-1 rounded-full bg-[#2C2C2E] text-gray-300">HTTP</span>
                 {% endif %}
             </div>
 
-            <div class="flex flex-wrap gap-2.5">
-                {% if xray.access_url %}
-                <a href="{{ xray.access_url }}" target="_blank" rel="noopener" class="px-4 py-2 rounded-xl bg-[#A8C7FA] hover:bg-[#8AB4F8] text-[#0F0F11] text-xs font-bold transition inline-flex items-center gap-1.5">
-                    Open 3X-UI Panel &#8599;
-                </a>
-                {% endif %}
+            {% if xray.access_url %}
+            <a href="{{ xray.access_url }}" target="_blank" rel="noopener noreferrer" class="px-5 py-2.5 rounded-xl bg-[#A8C7FA] hover:bg-[#8AB4F8] text-[#0F0F11] text-sm font-bold transition inline-flex items-center gap-2 shadow">
+                <span>Open 3X-UI Panel</span>
+                <span aria-hidden="true">&#8599;</span>
+            </a>
+            {% endif %}
+        </div>
+
+        <!-- Read-Only Summary Grid -->
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 text-sm">
+            <div class="bg-[#111C33]/80 border border-[#2A3B6C] rounded-xl px-4 py-3">
+                <div class="text-[11px] uppercase tracking-wider text-gray-400 font-semibold">Port</div>
+                <div class="text-white font-mono font-bold mt-0.5">{{ xray.port }}</div>
+            </div>
+            <div class="bg-[#111C33]/80 border border-[#2A3B6C] rounded-xl px-4 py-3">
+                <div class="text-[11px] uppercase tracking-wider text-gray-400 font-semibold">Base Path</div>
+                <div class="text-white font-mono font-bold mt-0.5 truncate">{{ xray.web_base_path }}</div>
+            </div>
+            <div class="bg-[#111C33]/80 border border-[#2A3B6C] rounded-xl px-4 py-3">
+                <div class="text-[11px] uppercase tracking-wider text-gray-400 font-semibold">Inbounds</div>
+                <div class="text-white font-mono font-bold mt-0.5">{{ xray.inbound_count }}</div>
+            </div>
+            <div class="bg-[#111C33]/80 border border-[#2A3B6C] rounded-xl px-4 py-3">
+                <div class="text-[11px] uppercase tracking-wider text-gray-400 font-semibold">Clients</div>
+                <div class="text-white font-mono font-bold mt-0.5">{{ xray.client_count }}</div>
+            </div>
+        </div>
+
+        {% if xray.access_url %}
+        <div class="bg-[#111C33]/70 border border-[#2A3B6C] rounded-xl px-4 py-3 text-xs text-gray-300 flex flex-wrap items-center justify-between gap-2">
+            <div class="truncate">
+                <span class="text-gray-400 mr-1.5">Access URL:</span>
+                <a href="{{ xray.access_url }}" target="_blank" rel="noopener noreferrer" class="font-mono text-[#A8C7FA] hover:underline break-all">{{ xray.access_url }}</a>
+            </div>
+            <button type="button" onclick="copyXrayUrl('{{ xray.access_url }}')" class="px-3 py-1 rounded-lg bg-[#243B6B] hover:bg-[#2F4C87] text-white font-semibold transition shrink-0">Copy URL</button>
+        </div>
+        {% endif %}
+
+        <!-- Minimal Lifecycle Controls -->
+        <div class="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-[#2A3B6C]">
+            <p class="text-xs text-gray-300">Manage inbounds, clients, subscriptions &amp; settings directly inside <strong class="text-white">3X-UI Panel</strong> (or run <code class="text-white">bf-xray</code> via SSH for recovery).</p>
+            <div class="flex flex-wrap gap-2">
                 <button type="button" onclick="runXrayAction('toggle')" class="px-4 py-2 rounded-xl bg-[#243B6B] hover:bg-[#2F4C87] text-white text-xs font-bold border border-[#3B5998] transition">
                     {{ 'Stop 3X-UI' if xray.running else 'Start 3X-UI' }}
-                </button>
-                <button type="button" onclick="toggleXrayPanel('xray-settings-panel')" class="px-4 py-2 rounded-xl bg-[#243B6B] hover:bg-[#2F4C87] text-white text-xs font-bold border border-[#3B5998] transition">
-                    Settings &amp; SSL
                 </button>
                 <button type="button" onclick="runXrayAction('update_xui')" class="px-4 py-2 rounded-xl bg-[#2C2C2E] hover:bg-[#3A3A3C] text-gray-200 text-xs font-bold border border-[#3A3A3C] transition">
                     Update 3X-UI
@@ -55,174 +76,14 @@
                 </button>
             </div>
         </div>
-
-        <!-- Collapsible Settings & SSL Panel -->
-        <div id="xray-settings-panel" class="hidden pt-5 border-t border-[#2A3B6C] grid grid-cols-1 lg:grid-cols-3 gap-4">
-            <!-- Port & Base Path -->
-            <form onsubmit="submitXrayPort(event)" class="bg-[#111C33] rounded-xl p-4 border border-[#2A3B6C] space-y-3">
-                <div class="text-xs font-bold text-white uppercase tracking-wider">Port &amp; Base Path</div>
-                <div>
-                    <label class="block text-[11px] text-gray-300 mb-1">Panel Port (1024–65535)</label>
-                    <input type="number" name="port" value="{{ xray.port }}" min="1024" max="65535" required class="w-full px-3 py-2 rounded-xl font-mono text-sm">
-                </div>
-                <div>
-                    <label class="block text-[11px] text-gray-300 mb-1">Web Base Path</label>
-                    <input type="text" name="base_path" value="{{ xray.web_base_path.strip('/') }}" pattern="[A-Za-z0-9_\-]{1,64}" required class="w-full px-3 py-2 rounded-xl font-mono text-sm">
-                </div>
-                <button type="submit" class="w-full py-2 rounded-xl bg-[#A8C7FA] hover:bg-[#8AB4F8] text-[#0F0F11] font-bold text-xs transition">Save Port &amp; Path</button>
-            </form>
-
-            <!-- Credentials -->
-            <form onsubmit="submitXrayCreds(event)" class="bg-[#111C33] rounded-xl p-4 border border-[#2A3B6C] space-y-3">
-                <div class="text-xs font-bold text-white uppercase tracking-wider">3X-UI Login Credentials</div>
-                <div>
-                    <label class="block text-[11px] text-gray-300 mb-1">Username</label>
-                    <input type="text" name="username" value="{{ saved_username }}" required class="w-full px-3 py-2 rounded-xl text-sm">
-                </div>
-                <div>
-                    <label class="block text-[11px] text-gray-300 mb-1">New Password</label>
-                    <input type="password" name="password" placeholder="Enter new password" required class="w-full px-3 py-2 rounded-xl text-sm">
-                </div>
-                <button type="submit" class="w-full py-2 rounded-xl bg-[#A8C7FA] hover:bg-[#8AB4F8] text-[#0F0F11] font-bold text-xs transition">Update Credentials</button>
-            </form>
-
-            <!-- Domain SSL (3X-UI + Hysteria2 only) -->
-            <form onsubmit="submitXraySsl(event)" class="bg-[#111C33] rounded-xl p-4 border border-[#2A3B6C] space-y-3">
-                <div class="text-xs font-bold text-white uppercase tracking-wider">Domain SSL (Let's Encrypt)</div>
-                <p class="text-[11px] text-gray-300">Applies HTTPS certificate to 3X-UI Panel &amp; Hysteria2 only. Point your domain's DNS A record to this VPS first.</p>
-                <div>
-                    <label class="block text-[11px] text-gray-300 mb-1">Domain Name</label>
-                    <input type="text" name="domain" value="{{ xray.domain }}" placeholder="xray.example.com" required class="w-full px-3 py-2 rounded-xl font-mono text-sm">
-                </div>
-                <button type="submit" class="w-full py-2 rounded-xl bg-[#81C995] hover:bg-[#6BB880] text-[#0F0F11] font-bold text-xs transition">Issue / Renew SSL</button>
-            </form>
-        </div>
-    </div>
-
-    <!-- Live Read-Only Inbounds Overview Table -->
-    <div class="material-card overflow-hidden">
-        <div class="px-6 py-4 border-b border-[#2C2C2E] flex flex-wrap items-center justify-between gap-3">
-            <div>
-                <h3 class="text-sm font-bold text-gray-100">Configured 3X-UI Inbounds</h3>
-                <p class="text-xs text-gray-400 mt-0.5">Live snapshot from <code class="text-gray-300">/etc/x-ui/x-ui.db</code>. Manage clients, subscriptions &amp; QR codes directly inside 3X-UI.</p>
-            </div>
-            <div class="flex flex-wrap gap-2">
-                <button type="button" onclick="toggleXrayPanel('xray-preset-panel')" class="px-3.5 py-2 rounded-xl bg-[#1A2B4C] hover:bg-[#233963] text-[#A8C7FA] text-xs font-bold transition">+ Quick Preset Inbound</button>
-                <button type="button" onclick="runSniBenchmark()" class="px-3.5 py-2 rounded-xl bg-[#2C2C2E] hover:bg-[#3A3A3C] text-gray-200 text-xs font-bold border border-[#3A3A3C] transition">Benchmark Reality SNIs</button>
-            </div>
-        </div>
-
-        <!-- Collapsible Quick Preset Inbound Form -->
-        <div id="xray-preset-panel" class="hidden p-5 border-b border-[#2C2C2E] bg-[#161618] space-y-4">
-            <p class="text-xs text-gray-400">Add a pre-tuned <strong class="text-white">Reality (VLESS+Vision)</strong> or <strong class="text-white">Hysteria2 (+Salamander)</strong> inbound with bulk users directly via 3X-UI's local API (authenticated automatically via 3X-UI API Token).</p>
-            <div class="grid grid-cols-1 md:grid-cols-4 gap-3">
-                <div>
-                    <label class="block text-xs text-gray-400 mb-1">User Prefix</label>
-                    <input id="preset-prefix" type="text" value="User" class="w-full px-3 py-2 rounded-xl text-sm">
-                </div>
-                <div>
-                    <label class="block text-xs text-gray-400 mb-1">Count (Bulk)</label>
-                    <input id="preset-count" type="number" value="5" min="1" max="100" class="w-full px-3 py-2 rounded-xl font-mono text-sm">
-                </div>
-                <div>
-                    <label class="block text-xs text-gray-400 mb-1">Traffic Limit (GB, 0=∞)</label>
-                    <input id="preset-gb" type="number" value="100" min="0" class="w-full px-3 py-2 rounded-xl font-mono text-sm">
-                </div>
-                <div>
-                    <label class="block text-xs text-gray-400 mb-1">Expiry (Days, 0=∞)</label>
-                    <input id="preset-days" type="number" value="30" min="0" class="w-full px-3 py-2 rounded-xl font-mono text-sm">
-                </div>
-            </div>
-
-            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <!-- Reality Preset -->
-                <div class="p-4 rounded-xl bg-[#1C1C1E] border border-[#2C2C2E] space-y-3">
-                    <div class="text-xs font-bold text-white">Reality (VLESS + xtls-rprx-vision)</div>
-                    <div class="grid grid-cols-2 gap-2.5">
-                        <div>
-                            <label class="block text-[11px] text-gray-400 mb-1">TCP Port</label>
-                            <input id="preset-r-port" type="number" value="443" min="1" max="65535" class="w-full px-3 py-2 rounded-xl font-mono text-xs">
-                        </div>
-                        <div>
-                            <label class="block text-[11px] text-gray-400 mb-1">SNI (or auto)</label>
-                            <input id="preset-r-sni" type="text" value="auto" list="sanaei-sni-list" class="w-full px-3 py-2 rounded-xl font-mono text-xs">
-                        </div>
-                    </div>
-                    <button type="button" onclick="addPresetInbound('add_reality')" class="w-full py-2 rounded-xl bg-[#A8C7FA] hover:bg-[#8AB4F8] text-[#0F0F11] font-bold text-xs transition">+ Create Reality Inbound</button>
-                </div>
-
-                <!-- Hysteria2 Preset -->
-                <div class="p-4 rounded-xl bg-[#1C1C1E] border border-[#2C2C2E] space-y-3">
-                    <div class="text-xs font-bold text-white">Hysteria2 (UDP + Salamander Obfs)</div>
-                    <div>
-                        <label class="block text-[11px] text-gray-400 mb-1">UDP Port (leave 'random' for free random port)</label>
-                        <input id="preset-h-port" type="text" value="random" class="w-full px-3 py-2 rounded-xl font-mono text-xs">
-                    </div>
-                    <button type="button" onclick="addPresetInbound('add_hysteria2')" class="w-full py-2 rounded-xl bg-[#A8C7FA] hover:bg-[#8AB4F8] text-[#0F0F11] font-bold text-xs transition">+ Create Hysteria2 Inbound</button>
-                </div>
-            </div>
-
-            <div class="flex flex-wrap gap-3">
-                <button type="button" onclick="addPresetInbound('add_both')" class="flex-1 py-2.5 rounded-xl bg-[#81C995] hover:bg-[#6BB880] text-[#0F0F11] font-bold text-xs transition">+ Create All Default Inbounds ({{ 'Reality + Hysteria2 + VLESS-TLS' if xray.ssl_enabled and xray.domain else 'Reality + Hysteria2' }}) with Unified Users</button>
-                {% if xray.ssl_enabled and xray.domain %}
-                <button type="button" onclick="addPresetInbound('add_vless_tls')" class="px-4 py-2.5 rounded-xl bg-[#1A2B4C] hover:bg-[#233963] text-[#A8C7FA] font-bold text-xs transition">+ VLESS-TLS ({{ xray.domain }})</button>
-                {% endif %}
-            </div>
-        </div>
-
-        <!-- Live SNI Benchmark Output -->
-        <div id="sni-bench-box" class="hidden p-5 border-b border-[#2C2C2E] bg-[#161618] space-y-2">
-            <div class="flex items-center justify-between">
-                <div class="text-xs font-bold text-gray-200 uppercase tracking-wider">Reality SNI Latency Probe (TLS 1.3 + HTTP/2)</div>
-                <button type="button" onclick="document.getElementById('sni-bench-box').classList.add('hidden')" class="text-xs text-gray-400 hover:text-white">Hide</button>
-            </div>
-            <div id="sni-bench-body" class="text-xs font-mono text-gray-300"></div>
-        </div>
-
-        <div class="overflow-x-auto">
-            <table class="w-full text-left border-collapse text-sm">
-                <thead>
-                    <tr class="bg-[#1C1C1E] text-gray-400 text-xs font-bold uppercase tracking-wider border-b border-[#2C2C2E]">
-                        <th class="py-3.5 px-5">#</th>
-                        <th class="py-3.5 px-5">Remark</th>
-                        <th class="py-3.5 px-5">Protocol</th>
-                        <th class="py-3.5 px-5">Port</th>
-                        <th class="py-3.5 px-5 text-center">Clients</th>
-                        <th class="py-3.5 px-5 text-center">Status</th>
-                        <th class="py-3.5 px-5 text-right">Total Traffic</th>
-                    </tr>
-                </thead>
-                <tbody class="divide-y divide-[#2C2C2E] bg-[#1C1C1E]">
-                    {% for inb in xray.inbounds %}
-                    <tr class="hover:bg-[#1F1F22] transition-colors">
-                        <td class="py-3.5 px-5 text-gray-500 font-mono">{{ inb.id }}</td>
-                        <td class="py-3.5 px-5 font-bold text-gray-100">{{ inb.remark }}</td>
-                        <td class="py-3.5 px-5 font-mono text-xs text-[#A8C7FA] uppercase">{{ inb.protocol }}{% if inb.security %} · {{ inb.security }}{% endif %}</td>
-                        <td class="py-3.5 px-5 font-mono text-gray-200">{{ inb.port }}</td>
-                        <td class="py-3.5 px-5 text-center font-mono text-gray-200">{{ inb.client_count }}</td>
-                        <td class="py-3.5 px-5 text-center">
-                            <span class="px-2.5 py-0.5 rounded-full text-xs font-semibold {% if inb.enable %}bg-[#14331C] text-[#81C995]{% else %}bg-[#2C2C2E] text-gray-400{% endif %}">
-                                {{ 'Enabled' if inb.enable else 'Disabled' }}
-                            </span>
-                        </td>
-                        <td class="py-3.5 px-5 text-right font-mono text-xs font-bold text-gray-100">{{ inb.total | xray_bytes }}</td>
-                    </tr>
-                    {% else %}
-                    <tr>
-                        <td colspan="7" class="py-10 text-center text-sm text-gray-500">No inbounds configured yet. Use <strong class="text-gray-300">+ Quick Preset Inbound</strong> above or open 3X-UI Panel.</td>
-                    </tr>
-                    {% endfor %}
-                </tbody>
-            </table>
-        </div>
     </div>
 
     {% else %}
-    <!-- 3X-UI Engine Not Installed Yet -->
+    <!-- 3X-UI Engine Not Installed Yet — Clean 1-Step Initializer -->
     <div class="material-card p-6 space-y-5">
         <div>
             <h3 class="text-base font-bold text-white">Deploy 3X-UI (MHSanaei Xray Core)</h3>
-            <p class="text-xs text-gray-400 mt-1">Install official 3X-UI with custom credentials, base path, optional Domain SSL, and optional pre-tuned Reality &amp; Hysteria2 inbounds.</p>
+            <p class="text-xs text-gray-400 mt-1">Installs the tested 3X-UI release with your credentials, base path, optional Domain SSL, and optional ready-to-use Reality + Hysteria2 template.</p>
         </div>
 
         <form onsubmit="submitXrayInstall(event)" class="space-y-4">
@@ -246,15 +107,15 @@
             </div>
 
             <div>
-                <label class="block text-xs font-semibold text-gray-400 mb-1.5">Domain for SSL (Optional — 3X-UI &amp; Hysteria2 only)</label>
+                <label class="block text-xs font-semibold text-gray-400 mb-1.5">Domain for SSL (Optional — 3X-UI Panel, Subscription &amp; TLS Inbounds)</label>
                 <input type="text" name="domain" placeholder="Leave blank for HTTP, or enter e.g. xray.example.com" class="w-full px-3.5 py-2.5 rounded-xl font-mono text-sm">
             </div>
 
-            <!-- Collapsible Optional Default Inbounds & Bulk Users Toggle (OFF by default) -->
+            <!-- Collapsible Optional Template Inbounds & Unified Users Toggle (OFF by default) -->
             <div class="pt-3 border-t border-[#2C2C2E] space-y-3">
                 <label class="inline-flex items-center gap-2.5 cursor-pointer select-none">
                     <input id="inst-create-inb" type="checkbox" onchange="document.getElementById('inst-inb-fields').classList.toggle('hidden', !this.checked)" class="rounded">
-                    <span class="text-xs font-bold text-gray-200">Create Default Inbounds (Reality TCP 443 + Hysteria2 Random UDP) &amp; Bulk Users</span>
+                    <span class="text-xs font-bold text-gray-200">Create Default Inbounds (Reality TCP 443 + Hysteria2 Random UDP) &amp; Unified Users</span>
                 </label>
 
                 <div id="inst-inb-fields" class="hidden grid grid-cols-1 md:grid-cols-4 gap-3 pt-2">
@@ -290,14 +151,14 @@
             <button type="submit" class="px-6 py-2.5 rounded-xl bg-[#A8C7FA] hover:bg-[#8AB4F8] text-[#0F0F11] font-bold text-sm transition">Install &amp; Start 3X-UI</button>
         </form>
     </div>
-    {% endif %}
 
     <datalist id="sanaei-sni-list">
-        <option value="auto">Auto (Fastest TLS 1.3 + h2)</option>
+        <option value="auto">Auto (Fastest ML-DSA-65 Ready SNI)</option>
         {% for cand in sni_candidates %}
         <option value="{{ cand }}"></option>
         {% endfor %}
     </datalist>
+    {% endif %}
 </div>
 
 <script>
@@ -310,8 +171,11 @@ function showXrayAlert(msg, ok) {
     el.classList.remove('hidden');
 }
 
-function toggleXrayPanel(id) {
-    document.getElementById(id).classList.toggle('hidden');
+async function copyXrayUrl(url) {
+    try {
+        await navigator.clipboard.writeText(url);
+        showXrayAlert('3X-UI Panel URL copied to clipboard.', true);
+    } catch (_) {}
 }
 
 async function postXrayAction(payload) {
@@ -361,65 +225,6 @@ function submitXrayInstall(ev) {
         traffic_gb: f.traffic_gb.value || 100,
         exp_days: f.exp_days.value || 30,
     });
-}
-
-function submitXrayPort(ev) {
-    ev.preventDefault();
-    const f = ev.target;
-    postXrayAction({action: 'set_port', port: f.port.value, base_path: f.base_path.value});
-}
-
-function submitXrayCreds(ev) {
-    ev.preventDefault();
-    const f = ev.target;
-    postXrayAction({action: 'set_credentials', username: f.username.value, password: f.password.value});
-}
-
-function submitXraySsl(ev) {
-    ev.preventDefault();
-    const f = ev.target;
-    postXrayAction({action: 'set_ssl', domain: f.domain.value});
-}
-
-function addPresetInbound(action) {
-    postXrayAction({
-        action,
-        prefix: document.getElementById('preset-prefix').value,
-        count: document.getElementById('preset-count').value,
-        traffic_gb: document.getElementById('preset-gb').value,
-        exp_days: document.getElementById('preset-days').value,
-        reality_port: document.getElementById('preset-r-port').value,
-        reality_sni: document.getElementById('preset-r-sni').value,
-        hy2_port: document.getElementById('preset-h-port').value,
-    });
-}
-
-async function runSniBenchmark() {
-    const box = document.getElementById('sni-bench-box');
-    const body = document.getElementById('sni-bench-body');
-    box.classList.remove('hidden');
-    body.textContent = 'Probing 10 Sanaei Reality SNI candidates (TLS 1.3 + HTTP/2)...';
-    try {
-        const res = await fetch('/xray/api/sni-probe');
-        const data = await res.json();
-        if (!data.ok) {
-            body.textContent = 'Benchmark failed.';
-            return;
-        }
-        const rows = (data.results || []).map((r, i) => {
-            const st = r.feasible ? 'OK' : 'NO';
-            const ms = r.latency_ms !== null && r.latency_ms !== undefined ? `${r.latency_ms} ms` : 'timeout';
-            const curve = r.curve ? `  ${String(r.curve).padEnd(15, ' ')}` : '';
-            const cbytes = r.cert_bytes ? `  ${String(r.cert_bytes).padStart(5, ' ')} B` : '';
-            const star = (r.target === data.best) ? '  <-- BEST' : '';
-            return `${String(i + 1).padStart(2, ' ')}. [${st}] ${String(r.target || '').padEnd(24, ' ')} ${String(r.tls || '').padEnd(8, ' ')} ${String(r.alpn || '-').padEnd(4, ' ')}${curve}${cbytes}  ${ms}${star}`;
-        });
-        body.innerHTML = `<pre class="whitespace-pre-wrap leading-relaxed">${rows.join('\n')}</pre>`;
-        const sniInput = document.getElementById('preset-r-sni');
-        if (sniInput && data.best) sniInput.value = data.best;
-    } catch (e) {
-        body.textContent = 'Error probing SNIs: ' + e;
-    }
 }
 </script>
 {% endblock %}

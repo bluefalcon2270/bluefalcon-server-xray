@@ -222,10 +222,30 @@ def get_active_ports(db_path: Path = DEFAULT_XUI_DB) -> dict[str, list[int]]:
     return {"tcp": sorted(tcp_ports), "udp": sorted(udp_ports)}
 
 
+def count_unique_clients(db_path: Path = DEFAULT_XUI_DB, inbounds: list[dict[str, Any]] | None = None) -> int:
+    """Count unique clients from 3X-UI v3 `clients` table (falling back to embedded inbound counts on v2)."""
+    if db_path.is_file():
+        try:
+            conn = sqlite3.connect(str(db_path), timeout=2.0)
+            has_clients = conn.execute(
+                "SELECT 1 FROM sqlite_master WHERE type='table' AND name='clients'"
+            ).fetchone()
+            if has_clients:
+                row = conn.execute("SELECT COUNT(*) FROM clients").fetchone()
+                conn.close()
+                return int(row[0]) if row else 0
+            conn.close()
+        except Exception:  # noqa: BLE001
+            pass
+    inb_list = inbounds if inbounds is not None else list_inbounds(db_path)
+    return sum(int(i.get("client_count") or 0) for i in inb_list)
+
+
 def get_service_state(db_path: Path = DEFAULT_XUI_DB, meta_path: Path = META_FILE) -> dict[str, Any]:
     st = read_xui_settings(db_path)
     meta = load_meta(meta_path)
     inbounds = list_inbounds(db_path)
+    total_clients = count_unique_clients(db_path, inbounds)
 
     xui_running = False
     if shutil.which("systemctl"):
@@ -276,6 +296,7 @@ def get_service_state(db_path: Path = DEFAULT_XUI_DB, meta_path: Path = META_FIL
         "xray_version": xray_ver or "unknown",
         "inbounds": inbounds,
         "inbound_count": len(inbounds),
+        "client_count": total_clients,
     }
 
 

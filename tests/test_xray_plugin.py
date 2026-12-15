@@ -142,6 +142,11 @@ def test_xui_db_inspector_and_remark_model(tmp_path: Path):
     svc = get_service_state(db_path=db, meta_path=meta)
     assert svc["access_url"] == "http://1.2.3.4:2053/bluefalcon/"
     assert svc["inbound_count"] == 2
+    assert svc["client_count"] == 10
+
+    # Verify pinned tested upstream 3X-UI release in core/setup_xui.sh
+    setup_sh = (XRAY_REPO / "core" / "setup_xui.sh").read_text(encoding="utf-8")
+    assert 'TESTED_XUI_VERSION="v3.12.0"' in setup_sh
 
 
 def test_ports_conflict_detection(tmp_path: Path):
@@ -351,18 +356,16 @@ def test_manifest_and_panel_mount(tmp_path: Path, monkeypatch):
     page = client.get("/xray/")
     assert page.status_code == 200
     assert b"3X-UI (MHSanaei)" in page.data
-    assert b"Reality" in page.data
-    assert b"Hysteria2" in page.data
+    assert b"Open 3X-UI Panel" in page.data
+    assert b"xray-settings-panel" not in page.data
+    assert b"xray-preset-panel" not in page.data
 
     st_resp = client.get("/xray/api/status")
     assert st_resp.status_code == 200
     assert st_resp.get_json()["port"] == 2053
-
-    sni_resp = client.get("/xray/api/sni-probe")
-    assert sni_resp.status_code == 200
-    assert sni_resp.get_json()["best"] == FALLBACK_SNI
+    assert st_resp.get_json()["inbound_count"] == 2
 
     # Port conflict against BlueFalcon Web Panel port 2020 returns 409
-    bad_port = client.post("/xray/api/action", json={"action": "set_port", "port": 2020, "base_path": "bluefalcon"})
+    bad_port = client.post("/xray/api/action", json={"action": "install", "port": 2020, "base_path": "bluefalcon"})
     assert bad_port.status_code == 409
     assert "BlueFalcon Web Panel" in bad_port.get_json()["error"]
