@@ -232,7 +232,7 @@ def create_blueprint(app: Flask) -> Blueprint:
             )
             return jsonify({"ok": ok, "message": msg}), (200 if ok else 409)
 
-        if action in {"add_reality", "add_hysteria2"}:
+        if action in {"add_reality", "add_hysteria2", "add_both"}:
             user = str(payload.get("username") or "").strip()
             password = str(payload.get("password") or "").strip()
 
@@ -263,7 +263,7 @@ def create_blueprint(app: Flask) -> Blueprint:
                 "--exp-days",
                 str(exp_days),
             ]
-            if action == "add_reality":
+            if action in {"add_reality", "add_both"}:
                 try:
                     r_port = int(payload.get("reality_port") or 443)
                     if not (1 <= r_port <= 65535):
@@ -272,12 +272,17 @@ def create_blueprint(app: Flask) -> Blueprint:
                     return jsonify({"ok": False, "error": "Reality port must be between 1 and 65535."}), 400
                 r_sni = str(payload.get("reality_sni") or "auto").strip() or "auto"
                 cmd += ["--reality", "--reality-port", str(r_port), "--reality-sni", r_sni]
-                title = f"Create Reality Inbound (TCP :{r_port}, SNI {r_sni})"
-            else:
+            if action in {"add_hysteria2", "add_both"}:
                 hy_port = str(payload.get("hy2_port") or "random").strip().lower() or "random"
                 if hy_port not in {"random", "auto", "0"} and not (hy_port.isdigit() and 1 <= int(hy_port) <= 65535):
                     return jsonify({"ok": False, "error": "Hysteria2 port must be 'random' or 1–65535."}), 400
                 cmd += ["--hysteria2", "--hy2-port", hy_port]
+
+            if action == "add_both":
+                title = f"Create Reality + Hysteria2 with Unified Users ({prefix}1..{prefix}{count})"
+            elif action == "add_reality":
+                title = f"Create Reality Inbound (TCP :{r_port}, SNI {r_sni})"
+            else:
                 title = f"Create Hysteria2 Inbound (UDP :{hy_port})"
 
             ok, msg = runner.start_command(

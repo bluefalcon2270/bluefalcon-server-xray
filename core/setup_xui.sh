@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # ==============================================================================
 # BlueFalcon Server Xray — 3X-UI (MHSanaei) Shared Core Engine
-# Version: v1.3
+# Version: v1.4
 # Invoked by install.sh, cli.sh (bf-xray), and panel_plugin/routes.py.
 # ==============================================================================
 

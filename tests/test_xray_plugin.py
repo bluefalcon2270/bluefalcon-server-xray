@@ -19,6 +19,7 @@ from core.ports import check_port_conflict, pick_random_free_tcp_port, pick_rand
 from core.provision import (
     build_hysteria2_inbound_payload,
     build_reality_inbound_payload,
+    build_unified_client_payload,
     read_xui_api_token,
 )
 from core.sni_probe import FALLBACK_SNI, SANAEI_SNI_CANDIDATES, pick_best_sni
@@ -120,6 +121,18 @@ def test_xui_db_inspector_and_remark_model(tmp_path: Path):
     conn.close()
     assert apply_remark_model_inbound_only(db2) == "{{INBOUND}}"
 
+    # Also verify 3X-UI v3 `client_inbounds` join table count takes precedence
+    conn = sqlite3.connect(str(db))
+    conn.execute("CREATE TABLE client_inbounds (client_id INTEGER, inbound_id INTEGER)")
+    for cid in range(1, 6):
+        conn.execute("INSERT INTO client_inbounds (client_id, inbound_id) VALUES (?, 1)", (cid,))
+        conn.execute("INSERT INTO client_inbounds (client_id, inbound_id) VALUES (?, 2)", (cid,))
+    conn.commit()
+    conn.close()
+    v3_inbounds = list_inbounds(db)
+    assert v3_inbounds[0]["client_count"] == 5
+    assert v3_inbounds[1]["client_count"] == 5
+
     svc = get_service_state(db_path=db, meta_path=meta)
     assert svc["access_url"] == "http://1.2.3.4:2053/bluefalcon/"
     assert svc["inbound_count"] == 2
@@ -195,11 +208,7 @@ def test_inbound_payload_builders():
     assert r_payload["protocol"] == "vless"
     assert r_payload["port"] == 443
     r_settings = json.loads(r_payload["settings"])
-    assert len(r_settings["clients"]) == 5
-    assert r_settings["clients"][0]["email"] == "User1"
-    assert r_settings["clients"][0]["flow"] == "xtls-rprx-vision"
-    assert r_settings["clients"][0]["totalGB"] == 100 * 1024**3
-    assert r_settings["clients"][0]["expiryTime"] > 0
+    assert r_settings["clients"] == []
     r_stream = json.loads(r_payload["streamSettings"])
     assert r_stream["security"] == "reality"
     assert r_stream["realitySettings"]["dest"] == "dl.google.com:443"
@@ -219,12 +228,21 @@ def test_inbound_payload_builders():
     assert h_payload["port"] == 34567
     h_settings = json.loads(h_payload["settings"])
     assert h_settings["version"] == 2
-    assert len(h_settings["clients"]) == 5
-    assert h_settings["clients"][0]["email"] == "User1_hy2"
+    assert h_settings["clients"] == []
     h_stream = json.loads(h_payload["streamSettings"])
     assert h_stream["network"] == "hysteria"
     assert h_stream["tlsSettings"]["alpn"] == ["h3"]
     assert h_stream["finalmask"]["udp"][0]["type"] == "salamander"
+
+    # Unified client attaches ONE user to BOTH Reality (id=1) and Hysteria2 (id=2)
+    uc = build_unified_client_payload("User1", [1, 2], traffic_gb=100, exp_days=30)
+    assert uc["inboundIds"] == [1, 2]
+    assert uc["client"]["email"] == "User1"
+    assert uc["client"]["flow"] == "xtls-rprx-vision"
+    assert uc["client"]["totalGB"] == 100 * 1024**3
+    assert uc["client"]["expiryTime"] > 0
+    assert uc["client"]["uuid"] == uc["client"]["id"]
+    assert len(uc["client"]["password"]) == 16
 
 
 def test_manifest_and_panel_mount(tmp_path: Path, monkeypatch):

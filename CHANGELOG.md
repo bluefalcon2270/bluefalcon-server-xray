@@ -2,6 +2,14 @@
 
 All notable changes to **BlueFalcon Server Xray** are documented here.
 
+## [v1.4] - 2026-12-15
+### Changed
+- **Unified Multi-Inbound Clients (`core/provision.py`):** Instead of creating duplicate `User1` + `User1_hy2` entries, creates **one** unified set of clients (`User1..UserN`) via 3X-UI v3's `POST /panel/api/clients/add` with `inboundIds` attaching each client to **both** `Reality` and `Hysteria2` under a single shared `100 GB` / `30d` quota (`xtls-rprx-vision`).
+- **Accurate v3 Client Counts (`core/xui_db.py`):** Reads `client_inbounds` join counts when present so the Xray tab's **Clients** column reflects unified attached clients accurately.
+
+### Added
+- Added a 1-click **+ Create Both (Reality + Hysteria2) with Unified Users** button inside **+ Quick Preset Inbound** (`panel_plugin/templates/xray.html` & `routes.py`).
+
 ## [v1.3] - 2026-12-15
 ### Fixed
 - **3X-UI v3.x Bearer API Token Authentication (`core/provision.py`):** Added automatic `XUI_API_TOKEN` reading from `/etc/x-ui/install-result.env` (with `/usr/local/x-ui/x-ui setting -getApiToken` fallback and legacy `/login` fallback for 3X-UI v2.x) using `Authorization: Bearer <token>`, and matched the exact HTTP/HTTPS scheme so auto-provisioning Reality & Hysteria2 inbounds works cleanly on 3X-UI v3.12+.

@@ -215,6 +215,39 @@ def _build_clients_list(
     return clients
 
 
+def build_unified_client_payload(
+    email: str,
+    inbound_ids: list[int],
+    traffic_gb: int = 100,
+    exp_days: int = 30,
+) -> dict[str, Any]:
+    """Build a 3X-UI v3 unified client payload attached to one or more inbounds (e.g. Reality + Hysteria2)."""
+    now_ms = int(time.time() * 1000)
+    expiry_ms = now_ms + (exp_days * 86400 * 1000) if exp_days > 0 else 0
+    total_bytes = traffic_gb * 1024 * 1024 * 1024 if traffic_gb > 0 else 0
+    client_uuid = str(uuid.uuid4())
+    auth_secret = secrets.token_hex(8)
+    return {
+        "client": {
+            "email": email,
+            "uuid": client_uuid,
+            "id": client_uuid,
+            "password": auth_secret,
+            "auth": auth_secret,
+            "flow": "xtls-rprx-vision",
+            "limitIp": 0,
+            "totalGB": total_bytes,
+            "expiryTime": expiry_ms,
+            "enable": True,
+            "tgId": "",
+            "subId": secrets.token_hex(8),
+            "comment": "",
+            "reset": 0,
+        },
+        "inboundIds": [int(i) for i in inbound_ids],
+    }
+
+
 def build_reality_inbound_payload(
     port: int,
     sni_target: str,
@@ -223,10 +256,11 @@ def build_reality_inbound_payload(
     count: int = 5,
     traffic_gb: int = 100,
     exp_days: int = 30,
+    embed_clients: bool = False,
 ) -> dict[str, Any]:
     sni_host = sni_target.split(":")[0].strip() or "www.amazon.com"
     dest = sni_target if ":" in sni_target else f"{sni_host}:443"
-    clients = _build_clients_list("vless", prefix, count, traffic_gb, exp_days, "")
+    clients = _build_clients_list("vless", prefix, count, traffic_gb, exp_days, "") if embed_clients else []
 
     reality_settings: dict[str, Any] = {
         "show": False,
@@ -298,8 +332,9 @@ def build_hysteria2_inbound_payload(
     count: int = 5,
     traffic_gb: int = 100,
     exp_days: int = 30,
+    embed_clients: bool = False,
 ) -> dict[str, Any]:
-    clients = _build_clients_list("hysteria", prefix, count, traffic_gb, exp_days, "hy2")
+    clients = _build_clients_list("hysteria", prefix, count, traffic_gb, exp_days, "hy2") if embed_clients else []
     obfs_pw = secrets.token_hex(8)
     return {
         "up": 0,
@@ -444,7 +479,7 @@ def _post_add_inbound(
     root: str,
     payload: dict[str, Any],
     extra_headers: dict[str, str] | None = None,
-) -> tuple[bool, str]:
+) -> tuple[bool, str, int | None]:
     body = json.dumps(payload).encode("utf-8")
     headers = {"Content-Type": "application/json", "Accept": "application/json"}
     if extra_headers:
@@ -458,12 +493,46 @@ def _post_add_inbound(
         with opener.open(req, timeout=8) as resp:
             data = json.loads(resp.read().decode("utf-8", errors="ignore"))
             if data.get("success"):
-                return True, str(data.get("msg") or "Created")
-            return False, str(data.get("msg") or "3X-UI rejected inbound")
+                obj = data.get("obj")
+                inb_id = int(obj["id"]) if isinstance(obj, dict) and str(obj.get("id", "")).isdigit() else None
+                return True, str(data.get("msg") or "Created"), inb_id
+            return False, str(data.get("msg") or "3X-UI rejected inbound"), None
     except urllib.error.HTTPError as exc:
-        return False, f"HTTP {exc.code}: {exc.read().decode('utf-8', errors='ignore')}"
+        return False, f"HTTP {exc.code}: {exc.read().decode('utf-8', errors='ignore')}", None
     except Exception as exc:  # noqa: BLE001
-        return False, str(exc)
+        return False, str(exc), None
+
+
+def _post_add_unified_client(
+    opener: urllib.request.OpenerDirector,
+    root: str,
+    payload: dict[str, Any],
+    extra_headers: dict[str, str] | None = None,
+) -> tuple[bool, str]:
+    body = json.dumps(payload).encode("utf-8")
+    headers = {"Content-Type": "application/json", "Accept": "application/json"}
+    if extra_headers:
+        headers.update(extra_headers)
+
+    last_err = ""
+    for path in ("/panel/api/clients/add", "/panel/api/clients"):
+        req = urllib.request.Request(f"{root}{path}", data=body, headers=headers)
+        try:
+            with opener.open(req, timeout=8) as resp:
+                data = json.loads(resp.read().decode("utf-8", errors="ignore"))
+                if data.get("success"):
+                    return True, str(data.get("msg") or "Created")
+                last_err = str(data.get("msg") or "3X-UI rejected client")
+                return False, last_err
+        except urllib.error.HTTPError as exc:
+            err_body = exc.read().decode("utf-8", errors="ignore")[:180]
+            last_err = f"HTTP {exc.code}: {err_body}"
+            if exc.code == 404:
+                continue
+            return False, last_err
+        except Exception as exc:  # noqa: BLE001
+            return False, str(exc)
+    return False, last_err or "Unified client endpoint unavailable"
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -502,6 +571,9 @@ def main(argv: list[str] | None = None) -> int:
         print(f"[✖] {exc}")
         return 1
 
+    created_inbound_ids: list[int] = []
+    created_labels: list[str] = []
+
     if args.reality:
         sni_target = (args.reality_sni or "auto").strip()
         if sni_target.lower() in {"", "auto"}:
@@ -528,10 +600,14 @@ def main(argv: list[str] | None = None) -> int:
                 count=args.count,
                 traffic_gb=args.traffic_gb,
                 exp_days=args.exp_days,
+                embed_clients=False,
             )
-            ok, msg = _post_add_inbound(opener, root, payload, auth_headers)
+            ok, msg, inb_id = _post_add_inbound(opener, root, payload, auth_headers)
             if ok:
-                print(f"[✔] Created inbound 'Reality' (VLESS+Vision, TCP :{r_port}, SNI {sni_target}, {args.count} users).")
+                print(f"[✔] Created inbound 'Reality' (VLESS+Vision, TCP :{r_port}, SNI {sni_target}).")
+                if inb_id is not None:
+                    created_inbound_ids.append(inb_id)
+                    created_labels.append("Reality")
                 if shutil.which("ufw"):
                     subprocess.run(["ufw", "allow", f"{r_port}/tcp"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False)
             else:
@@ -556,14 +632,41 @@ def main(argv: list[str] | None = None) -> int:
             count=args.count,
             traffic_gb=args.traffic_gb,
             exp_days=args.exp_days,
+            embed_clients=False,
         )
-        ok, msg = _post_add_inbound(opener, root, payload, auth_headers)
+        ok, msg, inb_id = _post_add_inbound(opener, root, payload, auth_headers)
         if ok:
-            print(f"[✔] Created inbound 'Hysteria2' (UDP :{hy_port}, Salamander obfs, {args.count} users).")
+            print(f"[✔] Created inbound 'Hysteria2' (UDP :{hy_port}, Salamander obfs).")
+            if inb_id is not None:
+                created_inbound_ids.append(inb_id)
+                created_labels.append("Hysteria2")
             if shutil.which("ufw"):
                 subprocess.run(["ufw", "allow", f"{hy_port}/udp"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False)
         else:
             print(f"[✖] Failed to create Hysteria2 inbound: {msg}")
+
+    # Create ONE unified set of clients attached to all newly created inbounds (Reality + Hysteria2)
+    if created_inbound_ids and args.count > 0:
+        attached_str = " + ".join(created_labels)
+        print(f"[*] Creating {args.count} unified client(s) ({args.prefix}1..{args.prefix}{args.count}) attached to [{attached_str}]...")
+        created_users = 0
+        for idx in range(1, max(1, args.count) + 1):
+            email = f"{args.prefix}{idx}"
+            c_payload = build_unified_client_payload(
+                email=email,
+                inbound_ids=created_inbound_ids,
+                traffic_gb=args.traffic_gb,
+                exp_days=args.exp_days,
+            )
+            c_ok, c_msg = _post_add_unified_client(opener, root, c_payload, auth_headers)
+            if c_ok:
+                created_users += 1
+            else:
+                print(f"  [!] Could not create unified client '{email}': {c_msg}")
+        if created_users > 0:
+            gb_txt = f"{args.traffic_gb} GB" if args.traffic_gb > 0 else "Unlimited"
+            d_txt = f"{args.exp_days}d" if args.exp_days > 0 else "Unlimited"
+            print(f"[✔] Created {created_users} unified client(s) attached to [{attached_str}] ({gb_txt}, {d_txt}, xtls-rprx-vision).")
 
     return 0
 

@@ -108,6 +108,19 @@ def list_inbounds(db_path: Path = DEFAULT_XUI_DB) -> list[dict[str, Any]]:
         rows = conn.execute(
             "SELECT id, remark, protocol, port, enable, up, down, settings, stream_settings FROM inbounds ORDER BY id ASC"
         ).fetchall()
+        # 3X-UI v3.x tracks unified clients in a `client_inbounds` join table
+        join_counts: dict[int, int] = {}
+        try:
+            has_join = conn.execute(
+                "SELECT 1 FROM sqlite_master WHERE type='table' AND name='client_inbounds'"
+            ).fetchone()
+            if has_join:
+                for jrow in conn.execute(
+                    "SELECT inbound_id, COUNT(*) AS cnt FROM client_inbounds GROUP BY inbound_id"
+                ).fetchall():
+                    join_counts[int(jrow[0])] = int(jrow[1])
+        except Exception:  # noqa: BLE001
+            pass
         conn.close()
         for r in rows:
             client_count = 0
@@ -118,6 +131,7 @@ def list_inbounds(db_path: Path = DEFAULT_XUI_DB) -> list[dict[str, Any]]:
                     client_count = len(clients)
             except (ValueError, TypeError):
                 pass
+            client_count = max(client_count, join_counts.get(int(r["id"]), 0))
 
             security = ""
             network = ""
