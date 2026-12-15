@@ -114,27 +114,23 @@
 
         <!-- Collapsible Quick Preset Inbound Form -->
         <div id="xray-preset-panel" class="hidden p-5 border-b border-[#2C2C2E] bg-[#161618] space-y-4">
-            <p class="text-xs text-gray-400">Add a pre-tuned <strong class="text-white">Reality (VLESS+Vision)</strong> or <strong class="text-white">Hysteria2 (+Salamander)</strong> inbound with bulk users directly via 3X-UI's local API.</p>
+            <p class="text-xs text-gray-400">Add a pre-tuned <strong class="text-white">Reality (VLESS+Vision)</strong> or <strong class="text-white">Hysteria2 (+Salamander)</strong> inbound with bulk users directly via 3X-UI's local API (authenticated automatically via 3X-UI API Token).</p>
             <div class="grid grid-cols-1 md:grid-cols-4 gap-3">
-                <div>
-                    <label class="block text-xs text-gray-400 mb-1">3X-UI Username</label>
-                    <input id="preset-user" type="text" value="{{ saved_username }}" class="w-full px-3 py-2 rounded-xl text-sm">
-                </div>
-                <div>
-                    <label class="block text-xs text-gray-400 mb-1">3X-UI Password</label>
-                    <input id="preset-pass" type="password" value="admin" class="w-full px-3 py-2 rounded-xl text-sm">
-                </div>
                 <div>
                     <label class="block text-xs text-gray-400 mb-1">User Prefix</label>
                     <input id="preset-prefix" type="text" value="User" class="w-full px-3 py-2 rounded-xl text-sm">
                 </div>
                 <div>
-                    <label class="block text-xs text-gray-400 mb-1">Users / GB / Days</label>
-                    <div class="grid grid-cols-3 gap-1.5">
-                        <input id="preset-count" type="number" value="5" min="1" max="100" title="User Count" class="w-full px-2 py-2 rounded-xl font-mono text-xs text-center">
-                        <input id="preset-gb" type="number" value="100" min="0" title="Traffic GB (0=Unlimited)" class="w-full px-2 py-2 rounded-xl font-mono text-xs text-center">
-                        <input id="preset-days" type="number" value="30" min="0" title="Expiry Days (0=Unlimited)" class="w-full px-2 py-2 rounded-xl font-mono text-xs text-center">
-                    </div>
+                    <label class="block text-xs text-gray-400 mb-1">Count (Bulk)</label>
+                    <input id="preset-count" type="number" value="5" min="1" max="100" class="w-full px-3 py-2 rounded-xl font-mono text-sm">
+                </div>
+                <div>
+                    <label class="block text-xs text-gray-400 mb-1">Traffic Limit (GB, 0=∞)</label>
+                    <input id="preset-gb" type="number" value="100" min="0" class="w-full px-3 py-2 rounded-xl font-mono text-sm">
+                </div>
+                <div>
+                    <label class="block text-xs text-gray-400 mb-1">Expiry (Days, 0=∞)</label>
+                    <input id="preset-days" type="number" value="30" min="0" class="w-full px-3 py-2 rounded-xl font-mono text-sm">
                 </div>
             </div>
 
@@ -381,8 +377,6 @@ function submitXraySsl(ev) {
 function addPresetInbound(action) {
     postXrayAction({
         action,
-        username: document.getElementById('preset-user').value,
-        password: document.getElementById('preset-pass').value,
         prefix: document.getElementById('preset-prefix').value,
         count: document.getElementById('preset-count').value,
         traffic_gb: document.getElementById('preset-gb').value,

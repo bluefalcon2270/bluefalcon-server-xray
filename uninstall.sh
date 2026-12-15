@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # ==============================================================================
 # BlueFalcon Server Xray — Unified Uninstaller
-# Version: v1.2
+# Version: v1.3
 # Removes 3X-UI (x-ui), /opt/bluefalcon/xray & bf-xray without touching
 # any other BlueFalcon tools.
 # ==============================================================================
@@ -17,7 +17,7 @@ readonly RED='\033[0;31m'
 readonly BOLD_BLUE='\033[1;34m'
 readonly NC='\033[0m'
 
-XRAY_VERSION="v1.2"
+XRAY_VERSION="v1.3"
 [[ -f "${INSTALL_DIR}/VERSION" ]] && XRAY_VERSION="$(tr -d '[:space:]' < "${INSTALL_DIR}/VERSION")"
 
 has_tty() {

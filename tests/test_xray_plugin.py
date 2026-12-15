@@ -16,7 +16,11 @@ PANEL_REPO = XRAY_REPO.parent / "15- BlueFalcon Server Panel"
 sys.path.insert(0, str(XRAY_REPO))
 
 from core.ports import check_port_conflict, pick_random_free_tcp_port, pick_random_free_udp_port
-from core.provision import build_hysteria2_inbound_payload, build_reality_inbound_payload
+from core.provision import (
+    build_hysteria2_inbound_payload,
+    build_reality_inbound_payload,
+    read_xui_api_token,
+)
 from core.sni_probe import FALLBACK_SNI, SANAEI_SNI_CANDIDATES, pick_best_sni
 from core.xui_db import (
     apply_remark_model_inbound_only,
@@ -158,6 +162,15 @@ def test_sni_probe_offline_mode(monkeypatch):
     best, results = pick_best_sni()
     assert best == FALLBACK_SNI
     assert results[0]["feasible"] is True
+
+
+def test_read_xui_api_token(tmp_path: Path):
+    env_file = tmp_path / "install-result.env"
+    env_file.write_text(
+        'XUI_USERNAME="admin"\nXUI_API_TOKEN="tok_abc123XYZ987654321"\n',
+        encoding="utf-8",
+    )
+    assert read_xui_api_token(env_file) == "tok_abc123XYZ987654321"
 
 
 def test_inbound_payload_builders():

@@ -233,10 +233,8 @@ def create_blueprint(app: Flask) -> Blueprint:
             return jsonify({"ok": ok, "message": msg}), (200 if ok else 409)
 
         if action in {"add_reality", "add_hysteria2"}:
-            user = str(payload.get("username") or "admin").strip()
+            user = str(payload.get("username") or "").strip()
             password = str(payload.get("password") or "").strip()
-            if not user or not password:
-                return jsonify({"ok": False, "error": "Enter your current 3X-UI username and password to add a preset inbound."}), 400
 
             prefix = str(payload.get("prefix") or "User").strip() or "User"
             if not _PREFIX_RE.match(prefix):

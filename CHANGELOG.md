@@ -2,6 +2,13 @@
 
 All notable changes to **BlueFalcon Server Xray** are documented here.
 
+## [v1.3] - 2026-12-15
+### Fixed
+- **3X-UI v3.x Bearer API Token Authentication (`core/provision.py`):** Added automatic `XUI_API_TOKEN` reading from `/etc/x-ui/install-result.env` (with `/usr/local/x-ui/x-ui setting -getApiToken` fallback and legacy `/login` fallback for 3X-UI v2.x) using `Authorization: Bearer <token>`, and matched the exact HTTP/HTTPS scheme so auto-provisioning Reality & Hysteria2 inbounds works cleanly on 3X-UI v3.12+.
+
+### Changed
+- Simplified **+ Quick Preset Inbound** in the Web Panel (`panel_plugin/templates/xray.html` & `routes.py`) to 1-click provisioning without asking for 3X-UI username/password.
+
 ## [v1.2] - 2026-12-15
 ### Fixed
 - Fixed `core/setup_xui.sh` invoking `/usr/bin/x-ui` (the interactive bash wrapper script) instead of the actual Go binary `/usr/local/x-ui/x-ui`, which caused configured Port, Username, Password, Web Base Path, SSL certificates, and optional Default Inbounds to not be applied after 3X-UI installation.

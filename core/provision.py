@@ -26,6 +26,48 @@ from .xui_db import DEFAULT_XUI_DB, apply_remark_model_inbound_only, read_xui_se
 
 MODULE_DIR = Path(__file__).resolve().parent.parent
 SELF_CERT_DIR = MODULE_DIR / "certs"
+INSTALL_RESULT_ENV = Path("/etc/x-ui/install-result.env")
+XUI_BIN = Path("/usr/local/x-ui/x-ui")
+
+
+def read_xui_api_token(env_path: Path = INSTALL_RESULT_ENV) -> str:
+    """Read `XUI_API_TOKEN` from 3X-UI's install-result.env, or mint one via `/usr/local/x-ui/x-ui setting -getApiToken`."""
+    if env_path.is_file():
+        try:
+            for line in env_path.read_text(encoding="utf-8", errors="ignore").splitlines():
+                line = line.strip()
+                if not line or line.startswith("#") or "=" not in line:
+                    continue
+                k, v = line.split("=", 1)
+                k = k.strip().removeprefix("export ").strip()
+                if k in {"XUI_API_TOKEN", "API_TOKEN"}:
+                    tok = v.strip().strip('"').strip("'")
+                    if tok:
+                        return tok
+        except OSError:
+            pass
+
+    if XUI_BIN.is_file():
+        try:
+            res = subprocess.run(
+                [str(XUI_BIN), "setting", "-getApiToken"],
+                capture_output=True,
+                text=True,
+                timeout=8,
+                check=False,
+            )
+            for line in (res.stdout or "").splitlines():
+                m = re.search(r"(?:token|api\s*token)\s*[:=]\s*([A-Za-z0-9_\-\.]{16,})", line, re.IGNORECASE)
+                if m:
+                    return m.group(1).strip()
+            for line in reversed((res.stdout or "").splitlines()):
+                cand = line.strip()
+                if re.fullmatch(r"[A-Za-z0-9_\-]{24,128}", cand):
+                    return cand
+        except Exception:  # noqa: BLE001
+            pass
+
+    return ""
 
 
 def _find_xray_binary() -> str | None:
@@ -333,7 +375,7 @@ def build_hysteria2_inbound_payload(
 
 def _open_xui_session(
     port: int, base_path: str, username: str, password: str, use_https: bool
-) -> tuple[urllib.request.OpenerDirector, str]:
+) -> tuple[urllib.request.OpenerDirector, str, dict[str, str]]:
     cj = http.cookiejar.CookieJar()
     ctx = ssl.create_default_context()
     ctx.check_hostname = False
@@ -346,12 +388,34 @@ def _open_xui_session(
 
     clean_path = base_path.strip("/")
     prefix_path = f"/{clean_path}" if clean_path else ""
-    schemes = ["https", "http"] if use_https else ["http", "https"]
+    scheme = "https" if use_https else "http"
+    root = f"{scheme}://127.0.0.1:{port}{prefix_path}"
+    api_token = read_xui_api_token()
 
     last_err = ""
     for _ in range(10):
-        for scheme in schemes:
-            root = f"{scheme}://127.0.0.1:{port}{prefix_path}"
+        # 1. Preferred (3X-UI v3.x): Bearer API Token authentication
+        if api_token:
+            headers = {
+                "Authorization": f"Bearer {api_token}",
+                "Accept": "application/json",
+            }
+            try:
+                req = urllib.request.Request(
+                    f"{root}/panel/api/inbounds/list", headers=headers, method="GET"
+                )
+                with opener.open(req, timeout=5) as resp:
+                    payload = json.loads(resp.read().decode("utf-8", errors="ignore"))
+                    if payload.get("success") is True:
+                        return opener, root, {"Authorization": f"Bearer {api_token}"}
+                    last_err = str(payload.get("msg") or "API token rejected")
+            except urllib.error.HTTPError as exc:
+                last_err = f"HTTP {exc.code} (Bearer): {exc.read().decode('utf-8', errors='ignore')[:160]}"
+            except Exception as exc:  # noqa: BLE001
+                last_err = str(exc)
+
+        # 2. Legacy fallback (3X-UI v2.x): session cookie via /login
+        if username and password:
             try:
                 body = urllib.parse.urlencode(
                     {"username": username, "password": password}
@@ -364,20 +428,31 @@ def _open_xui_session(
                 with opener.open(req, timeout=5) as resp:
                     payload = json.loads(resp.read().decode("utf-8", errors="ignore"))
                     if payload.get("success"):
-                        return opener, root
+                        return opener, root, {}
                     last_err = str(payload.get("msg") or "Login rejected")
+            except urllib.error.HTTPError as exc:
+                last_err = f"HTTP {exc.code} (/login): {exc.read().decode('utf-8', errors='ignore')[:160]}"
             except Exception as exc:  # noqa: BLE001
                 last_err = str(exc)
+
         time.sleep(1.0)
-    raise RuntimeError(f"Could not authenticate with local 3X-UI API: {last_err}")
+    raise RuntimeError(f"Could not authenticate with local 3X-UI API ({root}): {last_err}")
 
 
-def _post_add_inbound(opener: urllib.request.OpenerDirector, root: str, payload: dict[str, Any]) -> tuple[bool, str]:
+def _post_add_inbound(
+    opener: urllib.request.OpenerDirector,
+    root: str,
+    payload: dict[str, Any],
+    extra_headers: dict[str, str] | None = None,
+) -> tuple[bool, str]:
     body = json.dumps(payload).encode("utf-8")
+    headers = {"Content-Type": "application/json", "Accept": "application/json"}
+    if extra_headers:
+        headers.update(extra_headers)
     req = urllib.request.Request(
         f"{root}/panel/api/inbounds/add",
         data=body,
-        headers={"Content-Type": "application/json"},
+        headers=headers,
     )
     try:
         with opener.open(req, timeout=8) as resp:
@@ -420,7 +495,7 @@ def main(argv: list[str] | None = None) -> int:
 
     use_https = bool(xui_st["cert_file"] and xui_st["key_file"] and Path(xui_st["cert_file"]).is_file())
     try:
-        opener, root = _open_xui_session(
+        opener, root, auth_headers = _open_xui_session(
             xui_st["port"], xui_st["web_base_path"], args.username, args.password, use_https
         )
     except RuntimeError as exc:
@@ -454,7 +529,7 @@ def main(argv: list[str] | None = None) -> int:
                 traffic_gb=args.traffic_gb,
                 exp_days=args.exp_days,
             )
-            ok, msg = _post_add_inbound(opener, root, payload)
+            ok, msg = _post_add_inbound(opener, root, payload, auth_headers)
             if ok:
                 print(f"[✔] Created inbound 'Reality' (VLESS+Vision, TCP :{r_port}, SNI {sni_target}, {args.count} users).")
                 if shutil.which("ufw"):
@@ -482,7 +557,7 @@ def main(argv: list[str] | None = None) -> int:
             traffic_gb=args.traffic_gb,
             exp_days=args.exp_days,
         )
-        ok, msg = _post_add_inbound(opener, root, payload)
+        ok, msg = _post_add_inbound(opener, root, payload, auth_headers)
         if ok:
             print(f"[✔] Created inbound 'Hysteria2' (UDP :{hy_port}, Salamander obfs, {args.count} users).")
             if shutil.which("ufw"):
