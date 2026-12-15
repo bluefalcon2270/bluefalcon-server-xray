@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # ==============================================================================
 # BlueFalcon Server Xray — 3X-UI (MHSanaei) Shared Core Engine
-# Version: v1.1
+# Version: v1.2
 # Invoked by install.sh, cli.sh (bf-xray), and panel_plugin/routes.py.
 # ==============================================================================
 
@@ -11,6 +11,7 @@ SCRIPT_DIR="$(cd "$(dirname "$(readlink -f "$0")")" && pwd)"
 MODULE_DIR="$(cd "${SCRIPT_DIR}/.." && pwd)"
 readonly MODULE_DIR
 readonly XUI_INSTALL_URL="https://raw.githubusercontent.com/mhsanaei/3x-ui/master/install.sh"
+readonly XUI_BIN="/usr/local/x-ui/x-ui"
 readonly XUI_DB="/etc/x-ui/x-ui.db"
 readonly CERT_ROOT="/root/cert"
 
@@ -84,8 +85,10 @@ issue_domain_ssl() {
     [[ "${opened_80}" -eq 1 ]] && ufw delete allow 80/tcp >/dev/null 2>&1 || true
 
     if [[ -f "${CERT_ROOT}/${domain}/fullchain.pem" && -f "${CERT_ROOT}/${domain}/privkey.pem" ]]; then
-        if command -v x-ui >/dev/null 2>&1; then
-            x-ui cert -webCert "${CERT_ROOT}/${domain}/fullchain.pem" -webCertKey "${CERT_ROOT}/${domain}/privkey.pem" >/dev/null 2>&1 || true
+        if [[ -x "${XUI_BIN}" ]]; then
+            systemctl stop x-ui 2>/dev/null || true
+            "${XUI_BIN}" cert -webCert "${CERT_ROOT}/${domain}/fullchain.pem" -webCertKey "${CERT_ROOT}/${domain}/privkey.pem" || \
+                "${XUI_BIN}" setting -webCert "${CERT_ROOT}/${domain}/fullchain.pem" -webCertKey "${CERT_ROOT}/${domain}/privkey.pem" || true
         fi
         (cd "${MODULE_DIR}" && python3 -m core.xui_db save-meta domain "${domain}") || true
         echo -e "${GREEN}[✔]${NC} SSL certificate installed & applied to 3X-UI (${domain})."
@@ -146,18 +149,24 @@ action_install() {
     printf 'n\n' | bash "${tmp_xui}" || true
     rm -f "${tmp_xui}"
 
-    if ! command -v x-ui >/dev/null 2>&1 && [[ ! -x /usr/local/x-ui/x-ui ]]; then
-        echo -e "${RED}[✖] 3X-UI binary not found after installation.${NC}"
+    if [[ ! -x "${XUI_BIN}" ]]; then
+        echo -e "${RED}[✖] 3X-UI Go binary not found at ${XUI_BIN} after installation.${NC}"
         exit 1
     fi
 
-    local xui_bin
-    xui_bin="$(command -v x-ui || echo /usr/local/x-ui/x-ui)"
-
     base_path="$(printf '%s' "${base_path}" | sed 's|^/||;s|/$||')"
-    echo -e "${CYAN}[*]${NC} Applying 3X-UI panel settings (port=${port}, user=${user}, path=/${base_path})..."
-    "${xui_bin}" setting -username "${user}" -password "${pass}" -port "${port}" -webBasePath "${base_path}" >/dev/null 2>&1 || \
-        /usr/local/x-ui/x-ui setting -username "${user}" -password "${pass}" -port "${port}" -webBasePath "${base_path}"
+    echo -e "${CYAN}[*]${NC} Applying 3X-UI panel settings (port=${port}, user=${user}, path=/${base_path}/)..."
+    # Stop x-ui before mutating SQLite settings so there is no lock or stale in-memory cache
+    systemctl stop x-ui 2>/dev/null || true
+    if ! "${XUI_BIN}" setting -username "${user}" -password "${pass}" -port "${port}" -webBasePath "/${base_path}/"; then
+        echo -e "${RED}[✖] Failed to apply 3X-UI settings via ${XUI_BIN}.${NC}"
+        exit 1
+    fi
+
+    local applied_port applied_path
+    applied_port="$(cd "${MODULE_DIR}" && python3 -m core.xui_db get port 2>/dev/null || true)"
+    applied_path="$(cd "${MODULE_DIR}" && python3 -m core.xui_db get web_base_path 2>/dev/null || true)"
+    echo -e "${GREEN}[✔]${NC} Verified 3X-UI DB settings: port=${BOLD}${applied_port}${NC}, path=${BOLD}${applied_path}${NC}"
 
     # Persist remarkModel = {{INBOUND}} (or -i) + VPS true IP
     local pub_ip
@@ -222,18 +231,21 @@ action_set_port() {
         echo -e "${RED}[✖] ${err}${NC}"
         exit 1
     fi
-    local xui_bin="/usr/local/x-ui/x-ui"
-    [[ ! -x "${xui_bin}" ]] && xui_bin="$(command -v x-ui)"
+    if [[ ! -x "${XUI_BIN}" ]]; then
+        echo -e "${RED}[✖] 3X-UI binary not found at ${XUI_BIN}.${NC}"
+        exit 1
+    fi
+    systemctl stop x-ui 2>/dev/null || true
     if [[ -n "${new_path}" ]]; then
         new_path="$(printf '%s' "${new_path}" | sed 's|^/||;s|/$||')"
-        "${xui_bin}" setting -port "${new_port}" -webBasePath "${new_path}"
+        "${XUI_BIN}" setting -port "${new_port}" -webBasePath "/${new_path}/"
     else
-        "${xui_bin}" setting -port "${new_port}"
+        "${XUI_BIN}" setting -port "${new_port}"
     fi
     if command -v ufw >/dev/null 2>&1; then
         ufw allow "${new_port}/tcp" >/dev/null 2>&1 || true
     fi
-    systemctl restart x-ui
+    systemctl start x-ui
     echo -e "${GREEN}[✔] 3X-UI panel port updated to ${new_port}.${NC}"
 }
 
@@ -244,11 +256,14 @@ action_set_credentials() {
         echo -e "${RED}[✖] Username and password are required.${NC}"
         exit 1
     fi
-    local xui_bin="/usr/local/x-ui/x-ui"
-    [[ ! -x "${xui_bin}" ]] && xui_bin="$(command -v x-ui)"
-    "${xui_bin}" setting -username "${user}" -password "${pass}"
+    if [[ ! -x "${XUI_BIN}" ]]; then
+        echo -e "${RED}[✖] 3X-UI binary not found at ${XUI_BIN}.${NC}"
+        exit 1
+    fi
+    systemctl stop x-ui 2>/dev/null || true
+    "${XUI_BIN}" setting -username "${user}" -password "${pass}"
     (cd "${MODULE_DIR}" && python3 -m core.xui_db save-meta username "${user}") || true
-    systemctl restart x-ui
+    systemctl start x-ui
     echo -e "${GREEN}[✔] 3X-UI credentials updated for '${user}'.${NC}"
 }
 

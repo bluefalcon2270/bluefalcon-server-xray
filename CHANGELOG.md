@@ -2,6 +2,11 @@
 
 All notable changes to **BlueFalcon Server Xray** are documented here.
 
+## [v1.2] - 2026-12-15
+### Fixed
+- Fixed `core/setup_xui.sh` invoking `/usr/bin/x-ui` (the interactive bash wrapper script) instead of the actual Go binary `/usr/local/x-ui/x-ui`, which caused configured Port, Username, Password, Web Base Path, SSL certificates, and optional Default Inbounds to not be applied after 3X-UI installation.
+- Stopped `x-ui` cleanly before modifying `/etc/x-ui/x-ui.db` via `/usr/local/x-ui/x-ui setting` / `cert`, passed normalized `/<path>/` to `-webBasePath`, exposed command output, and verified the written port & path before starting `x-ui`.
+
 ## [v1.1] - 2026-12-15
 ### Added
 - Standalone `BlueFalcon Server Xray` module (`/opt/bluefalcon/xray`, shortcut `bf-xray`) wrapping official upstream **3X-UI (MHSanaei)**.
