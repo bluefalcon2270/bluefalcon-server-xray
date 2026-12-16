@@ -2,6 +2,10 @@
 
 All notable changes to **BlueFalcon Server Xray** are documented here.
 
+## [v1.9] - 2026-12-16
+### Added
+- **AmneziaWG UDP Port-Conflict Guard (`core/ports.py`):** Checks `/opt/bluefalcon/amneziawg/data/amneziawg.db` so UDP port checks never collide with BlueFalcon Server AmneziaWG.
+
 ## [v1.8] - 2026-12-16
 ### Added
 - **Automatic VPS GeoIP Flag & City Remarks (`core/geoip.py`, `core/provision.py`):** Auto-detects the VPS public IP country and city (3-provider zero-key fallback: `ipwho.is` → `ipapi.co` → `ip-api.com`) and names every Reality inbound cleanly as `Flag City - Brand` (e.g., `🇱🇻 Riga - Google`, `🇩🇪 Frankfurt - Amazon`, `🇫🇮 Helsinki - Microsoft`).

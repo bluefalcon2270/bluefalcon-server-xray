@@ -124,6 +124,13 @@ def check_port_conflict(
         if wg_row and int(wg_row[1]) == 1 and int(wg_row[0]) == int(port):
             return f"Port {port}/udp is already in use by BlueFalcon Server WireGuard."
 
+        awg_row = _read_sqlite_single(
+            modules_root / "amneziawg" / "data" / "amneziawg.db",
+            "SELECT port, is_installed FROM settings WHERE id = 1",
+        )
+        if awg_row and int(awg_row[1]) == 1 and int(awg_row[0]) == int(port):
+            return f"Port {port}/udp is already in use by BlueFalcon Server AmneziaWG."
+
         ovpn_row = _read_sqlite_single(
             modules_root / "openvpn" / "data" / "openvpn.db",
             "SELECT protocol, port, is_installed FROM settings WHERE id = 1",
