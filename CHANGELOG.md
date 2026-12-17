@@ -2,6 +2,11 @@
 
 All notable changes to **BlueFalcon Server Xray** are documented here.
 
+## [v1.12] - 2026-12-17
+### Changed
+- **Unified Apple Liquid Glass Hero & Panel Access Cards (`panel_plugin/templates/xray.html`):** Replaced the legacy blue gradient box with the suite-wide clean hierarchy: Top Hero Card (`Port`, `Base Path`, `Inbounds`, `Clients` + `ⓘ` Engine/SSL Details popover → living green/red `Running`/`Stopped` hover-morphing toggle button + `⚙` Settings popup with `Update 3X-UI` and Danger Zone `Remove 3X-UI`), followed by a dedicated **3X-UI Panel** access card (`Access URL`, `Copy URL`, `Open 3X-UI Panel ↗`).
+- **Redesigned SNI Tester Modal & Inline Test Trigger (`panel_plugin/templates/xray.html`):** Updated the installer view to match the new compact `SNI Tester` modal (Region & Accuracy dropdowns, living stoppable `Run Test` button, interactive per-SNI checkboxes with `Select Top`, `Clear`, and `Apply Selected (N)`) and placed the `Test SNI` button inside the Reality SNIs input box; routed status alerts through `window.bfToast`.
+
 ## [v1.11] - 2026-12-17
 ### Added
 - **Hide/Show Password Eye Icon (`panel_plugin/templates/xray.html`):** Enabled the panel-wide inside-box hide/show password eye toggle on the 3X-UI password input.

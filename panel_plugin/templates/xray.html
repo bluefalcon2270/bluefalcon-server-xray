@@ -3,93 +3,137 @@
 {% block header_title %}Xray{% endblock %}
 
 {% block content %}
-<div class="max-w-4xl space-y-6">
+<div class="w-full space-y-5">
     <div id="xray-alert" class="hidden px-4 py-3 rounded-xl text-sm font-medium"></div>
 
     {% if xray and xray.is_installed %}
-    <!-- Minimal 3X-UI Status & Launcher Card -->
-    <div class="bg-gradient-to-r from-[#1A2B4C] to-[#0B2559] rounded-2xl p-6 sm:p-7 shadow-lg border border-[#2A3B6C] space-y-6 text-[#A8C7FA]">
-        <div class="flex flex-wrap items-center justify-between gap-4">
-            <div class="flex flex-wrap items-center gap-2.5">
-                <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold {% if xray.running %}bg-[#14331C] text-[#81C995]{% else %}bg-[#3B1A1A] text-[#F28B82]{% endif %}">
-                    <span class="w-2 h-2 rounded-full {% if xray.running %}bg-[#81C995]{% else %}bg-[#F28B82]{% endif %}"></span>
-                    {{ 'Running' if xray.running else 'Stopped' }}
-                </span>
-                <span class="text-xs font-mono px-2.5 py-1 rounded-full bg-[#13213D] text-gray-200 border border-[#2A3B6C]">3X-UI (MHSanaei) · Xray {{ xray.xray_version }}</span>
-                {% if xray.ssl_enabled %}
-                <span class="text-xs font-semibold px-2.5 py-1 rounded-full bg-[#14331C] text-[#81C995]">HTTPS SSL{% if xray.domain %} ({{ xray.domain }}){% endif %}</span>
-                {% else %}
-                <span class="text-xs font-semibold px-2.5 py-1 rounded-full bg-[#2C2C2E] text-gray-300">HTTP</span>
-                {% endif %}
+    <!-- Top Xray Hero Card (Details -> Living Status/Toggle Pill + Gear Settings Popup) -->
+    <div class="material-card p-5 sm:p-6 space-y-4">
+        <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3.5 lg:gap-4">
+            <div class="space-y-2.5 lg:space-y-0 lg:flex lg:items-center lg:gap-3 min-w-0">
+                <div class="bf-card-head-row lg:w-auto">
+                    <div class="flex items-center gap-2">
+                        <span class="text-xs font-bold uppercase tracking-wider text-gray-400 lg:hidden">Xray Core</span>
+                        <button type="button" class="bf-info-tip" data-tip-title="3X-UI (MHSanaei) Details" data-tip="Engine: 3X-UI (MHSanaei) · Xray {{ xray.xray_version }}&#10;Protocol: {% if xray.ssl_enabled %}HTTPS SSL{% if xray.domain %} ({{ xray.domain }}){% endif %}{% else %}HTTP{% endif %}&#10;Tip: Manage inbounds, clients &amp; subscriptions inside 3X-UI Panel or run bf-xray via SSH." aria-label="Xray server details"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg></button>
+                    </div>
+                </div>
+                <div class="bf-meta-strip">
+                    <span class="bf-meta-chip">
+                        <span class="bf-meta-k">Port</span>
+                        <span class="bf-meta-v">{{ xray.port }}</span>
+                    </span>
+                    <span class="bf-meta-chip">
+                        <span class="bf-meta-k">Base Path</span>
+                        <span class="bf-meta-v truncate max-w-[140px]">{{ xray.web_base_path }}</span>
+                    </span>
+                    <span class="bf-meta-chip">
+                        <span class="bf-meta-k">Inbounds</span>
+                        <span class="bf-meta-v">{{ xray.inbound_count }}</span>
+                    </span>
+                    <span class="bf-meta-chip">
+                        <span class="bf-meta-k">Clients</span>
+                        <span class="bf-meta-v">{{ xray.client_count }}</span>
+                    </span>
+                </div>
             </div>
 
-            {% if xray.access_url %}
-            <a href="{{ xray.access_url }}" target="_blank" rel="noopener noreferrer" class="px-5 py-2.5 rounded-xl bg-[#A8C7FA] hover:bg-[#8AB4F8] text-[#0F0F11] text-sm font-bold transition inline-flex items-center gap-2 shadow">
-                <span>Open 3X-UI Panel</span>
-                <span aria-hidden="true">&#8599;</span>
-            </a>
-            {% endif %}
+            <div class="bf-tool-actions">
+                <button type="button" onclick="runXrayAction('toggle')" class="bf-status-toggle-btn {{ 'is-on' if xray.running else 'is-off' }}" title="{{ 'Click to stop 3X-UI' if xray.running else 'Click to start 3X-UI' }}">
+                    <span class="bf-st-idle">
+                        <span class="bf-pulse-dot {{ 'is-live' if xray.running else 'is-off' }}"></span>
+                        <span>{{ 'Running' if xray.running else 'Stopped' }}</span>
+                        <span class="bf-st-touch-hint">· {{ 'Stop' if xray.running else 'Start' }}</span>
+                    </span>
+                    <span class="bf-st-hover">
+                        {% if xray.running %}
+                        <svg class="w-3.5 h-3.5" fill="currentColor" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>
+                        <span>Stop</span>
+                        {% else %}
+                        <svg class="w-3.5 h-3.5" fill="currentColor" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
+                        <span>Start</span>
+                        {% endif %}
+                    </span>
+                </button>
+                <button type="button" onclick="openXraySettingsModal()" class="bf-gear-btn" title="Xray Settings" aria-label="Xray Settings">
+                    <svg fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+                </button>
+            </div>
         </div>
+    </div>
 
-        <!-- Read-Only Summary Grid -->
-        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 text-sm">
-            <div class="bg-[#111C33]/80 border border-[#2A3B6C] rounded-xl px-4 py-3">
-                <div class="text-[11px] uppercase tracking-wider text-gray-400 font-semibold">Port</div>
-                <div class="text-white font-mono font-bold mt-0.5">{{ xray.port }}</div>
+    <!-- 3X-UI Panel Access Card -->
+    <div class="material-card p-5 sm:p-6 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-2.5">
+            <div class="flex items-center gap-2 min-w-0">
+                <h3 class="text-sm font-bold text-white">3X-UI Panel</h3>
+                <button type="button" class="bf-info-tip" data-tip-title="3X-UI Panel Access" data-tip="Open the native 3X-UI (MHSanaei) dashboard to manage VLESS/Reality inbounds, clients, traffic quotas, and subscription links." aria-label="Info about 3X-UI Panel"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg></button>
             </div>
-            <div class="bg-[#111C33]/80 border border-[#2A3B6C] rounded-xl px-4 py-3">
-                <div class="text-[11px] uppercase tracking-wider text-gray-400 font-semibold">Base Path</div>
-                <div class="text-white font-mono font-bold mt-0.5 truncate">{{ xray.web_base_path }}</div>
-            </div>
-            <div class="bg-[#111C33]/80 border border-[#2A3B6C] rounded-xl px-4 py-3">
-                <div class="text-[11px] uppercase tracking-wider text-gray-400 font-semibold">Inbounds</div>
-                <div class="text-white font-mono font-bold mt-0.5">{{ xray.inbound_count }}</div>
-            </div>
-            <div class="bg-[#111C33]/80 border border-[#2A3B6C] rounded-xl px-4 py-3">
-                <div class="text-[11px] uppercase tracking-wider text-gray-400 font-semibold">Clients</div>
-                <div class="text-white font-mono font-bold mt-0.5">{{ xray.client_count }}</div>
-            </div>
+            <span class="px-2.5 py-1 rounded-full text-[11px] font-bold {% if xray.ssl_enabled %}bg-[#14331C] text-[#81C995]{% else %}bg-[#1F1F24] text-gray-300 border border-[#2C2C2E]{% endif %}">
+                {% if xray.ssl_enabled %}HTTPS SSL{% if xray.domain %} · {{ xray.domain }}{% endif %}{% else %}HTTP{% endif %}
+            </span>
         </div>
 
         {% if xray.access_url %}
-        <div class="bg-[#111C33]/70 border border-[#2A3B6C] rounded-xl px-4 py-3 text-xs text-gray-300 flex flex-wrap items-center justify-between gap-2">
-            <div class="truncate">
-                <span class="text-gray-400 mr-1.5">Access URL:</span>
-                <a href="{{ xray.access_url }}" target="_blank" rel="noopener noreferrer" class="font-mono text-[#A8C7FA] hover:underline break-all">{{ xray.access_url }}</a>
+        <div class="bg-[#151517] border border-[#2C2C2E] rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div class="min-w-0 flex-1">
+                <div class="text-[11px] font-bold uppercase tracking-wider text-gray-500">Access URL</div>
+                <a href="{{ xray.access_url }}" target="_blank" rel="noopener noreferrer" class="block text-sm text-[#A8C7FA] hover:underline truncate mt-0.5">{{ xray.access_url }}</a>
             </div>
-            <button type="button" onclick="copyXrayUrl('{{ xray.access_url }}')" class="px-3 py-1 rounded-lg bg-[#243B6B] hover:bg-[#2F4C87] text-white font-semibold transition shrink-0">Copy URL</button>
+            <div class="flex items-center gap-2 shrink-0 w-full sm:w-auto">
+                <button type="button" onclick="copyXrayUrl('{{ xray.access_url }}')" class="flex-1 sm:flex-none px-4 py-2.5 rounded-xl bg-[#1F1F24] hover:bg-[#2C2C32] border border-[#2C2C2E] text-gray-200 text-xs font-bold transition text-center whitespace-nowrap">Copy URL</button>
+                <a href="{{ xray.access_url }}" target="_blank" rel="noopener noreferrer" class="flex-1 sm:flex-none px-5 py-2.5 rounded-xl bg-[#A8C7FA] hover:bg-[#8AB4F8] text-[#0F0F11] text-xs font-bold transition inline-flex items-center justify-center gap-1.5 whitespace-nowrap">
+                    <span>Open 3X-UI Panel</span>
+                    <span aria-hidden="true">&#8599;</span>
+                </a>
+            </div>
+        </div>
+        {% else %}
+        <div class="bg-[#151517] border border-dashed border-[#3A3A3C] rounded-2xl p-4 text-xs text-gray-400 text-center">
+            3X-UI is installed, but its access URL could not be resolved yet. Run <code class="text-gray-200">bf-xray</code> via SSH to inspect settings.
         </div>
         {% endif %}
+    </div>
 
-        <!-- Minimal Lifecycle Controls -->
-        <div class="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-[#2A3B6C]">
-            <p class="text-xs text-gray-300">Manage inbounds, clients, subscriptions &amp; settings directly inside <strong class="text-white">3X-UI Panel</strong> (or run <code class="text-white">bf-xray</code> via SSH for recovery).</p>
-            <div class="flex flex-wrap gap-2">
-                <button type="button" onclick="runXrayAction('toggle')" class="px-4 py-2 rounded-xl bg-[#243B6B] hover:bg-[#2F4C87] text-white text-xs font-bold border border-[#3B5998] transition">
-                    {{ 'Stop 3X-UI' if xray.running else 'Start 3X-UI' }}
+    <!-- Xray Settings Popup Modal (Update 3X-UI + Danger Zone) -->
+    <div id="xray-settings-modal" class="bf-modal-overlay hidden" onclick="closeXraySettingsModal()">
+        <div class="material-card bf-modal-box max-w-lg space-y-5" onclick="event.stopPropagation()">
+            <div class="flex items-center justify-between gap-3">
+                <h3 class="text-base font-extrabold" style="color: var(--bf-text);">Xray Settings</h3>
+                <button type="button" onclick="closeXraySettingsModal()" class="bf-modal-close" aria-label="Close Xray Settings">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>
                 </button>
-                <button type="button" onclick="runXrayAction('update_xui')" class="px-4 py-2 rounded-xl bg-[#2C2C2E] hover:bg-[#3A3A3C] text-gray-200 text-xs font-bold border border-[#3A3A3C] transition">
-                    Update 3X-UI
-                </button>
-                <button type="button" onclick="purgeXray()" class="px-4 py-2 rounded-xl bg-[#3B1A1A] hover:bg-[#522424] text-[#F28B82] text-xs font-bold transition">
-                    Remove 3X-UI
-                </button>
+            </div>
+
+            <div class="bg-[#151517] border border-[#2C2C2E] rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div>
+                    <div class="text-xs font-bold text-white uppercase tracking-wider">3X-UI Engine</div>
+                    <div class="text-[11px] text-gray-400 mt-0.5">3X-UI (MHSanaei) · Xray {{ xray.xray_version }}</div>
+                </div>
+                <button type="button" onclick="closeXraySettingsModal(); runXrayAction('update_xui');" class="w-full sm:w-auto px-4 py-2 rounded-xl bg-[#A8C7FA] hover:bg-[#8AB4F8] text-[#0F0F11] text-xs font-bold transition text-center whitespace-nowrap">Update 3X-UI</button>
+            </div>
+
+            <div class="bf-danger-zone flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div>
+                    <div class="text-xs font-bold text-[#F28B82] uppercase tracking-wider">Remove 3X-UI</div>
+                    <div class="text-[11px] text-gray-400 mt-0.5">Removes the 3X-UI service, Xray core, and database from this server.</div>
+                </div>
+                <button type="button" onclick="closeXraySettingsModal(); purgeXray();" class="w-full sm:w-auto px-4 py-2 rounded-xl bg-[#3B1A1A] hover:bg-[#522424] text-[#F28B82] text-xs font-bold transition shrink-0 text-center whitespace-nowrap">Remove 3X-UI</button>
             </div>
         </div>
     </div>
 
     {% else %}
     <!-- 3X-UI Engine Not Installed Yet — Clean 1-Step Initializer -->
-    <div class="material-card p-6 space-y-5">
-        <div>
-            <h3 class="text-base font-bold text-white">Deploy 3X-UI (MHSanaei Xray Core)</h3>
-            <p class="text-xs text-gray-400 mt-1">Installs the tested 3X-UI release with your credentials, base path, optional Domain SSL, and optional Multi-SNI Reality inbounds + unified users.</p>
+    <div class="material-card p-5 sm:p-6 space-y-5">
+        <div class="flex items-center gap-2">
+            <h3 class="text-base font-bold text-white">Setup 3X-UI (Xray Core)</h3>
+            <button type="button" class="bf-info-tip" data-tip-title="3X-UI (MHSanaei) Setup" data-tip="Installs the tested 3X-UI release with your credentials, base path, optional Domain SSL, and optional Multi-SNI Reality inbounds + unified users." aria-label="Info about 3X-UI setup"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg></button>
         </div>
 
         <form onsubmit="submitXrayInstall(event)" class="space-y-4">
-            <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
+            <div class="grid grid-cols-1 md:grid-cols-4 gap-3.5">
                 <div>
-                    <label class="block text-xs font-semibold text-gray-400 mb-1.5">3X-UI Port (1024–65535)</label>
+                    <label class="block text-xs font-semibold text-gray-400 mb-1.5">3X-UI Port</label>
                     <input type="number" name="port" value="2053" min="1024" max="65535" required class="w-full px-3.5 py-2.5 rounded-xl font-mono text-sm">
                 </div>
                 <div>
@@ -107,18 +151,18 @@
             </div>
 
             <div>
-                <label class="block text-xs font-semibold text-gray-400 mb-1.5">Domain for SSL (Optional — 3X-UI Panel, Subscription &amp; TLS Inbounds)</label>
+                <label class="block text-xs font-semibold text-gray-400 mb-1.5">Domain for SSL (Optional)</label>
                 <input type="text" name="domain" placeholder="Leave blank for HTTP, or enter e.g. xray.example.com" class="w-full px-3.5 py-2.5 rounded-xl font-mono text-sm">
             </div>
 
             <!-- Collapsible Optional Multi-SNI Reality Inbounds & Unified Users Toggle (OFF by default) -->
-            <div class="pt-3 border-t border-[#2C2C2E] space-y-3">
+            <div class="bg-[#151517] border border-[#2C2C2E] rounded-xl p-3.5 space-y-3">
                 <label class="inline-flex items-center gap-2.5 cursor-pointer select-none">
                     <input id="inst-create-inb" type="checkbox" onchange="document.getElementById('inst-inb-fields').classList.toggle('hidden', !this.checked)" class="rounded">
-                    <span class="text-xs font-bold text-gray-200">Create Multi-SNI Reality Inbounds (TCP 443 + Random Ports) &amp; Unified Users</span>
+                    <span class="text-xs font-bold text-gray-200">Create Multi-SNI Reality Inbounds &amp; Users</span>
                 </label>
 
-                <div id="inst-inb-fields" class="hidden space-y-3 pt-2">
+                <div id="inst-inb-fields" class="hidden space-y-3 pt-2 border-t border-[#2C2C2E]">
                     <div class="grid grid-cols-1 md:grid-cols-4 gap-3 items-end">
                         <div>
                             <label class="block text-[11px] text-gray-400 mb-1">Reality Count (1–10)</label>
@@ -129,11 +173,14 @@
                             <input type="number" name="reality_port" value="443" min="1" max="65535" class="w-full px-3 py-2 rounded-xl font-mono text-xs">
                         </div>
                         <div class="md:col-span-2">
-                            <div class="flex items-center justify-between mb-1">
-                                <label class="block text-[11px] text-gray-400">Reality SNIs (auto or comma-separated)</label>
-                                <button type="button" onclick="openLocalSniModal()" class="text-[11px] font-bold text-[#A8C7FA] hover:underline">Test Local ISP SNIs</button>
+                            <label class="block text-[11px] text-gray-400 mb-1">Reality SNIs</label>
+                            <div class="bf-in-input-wrap">
+                                <input id="inst-r-snis" type="text" name="reality_snis" value="auto" class="w-full px-3 py-2 rounded-xl font-mono text-xs">
+                                <button type="button" onclick="openLocalSniModal()" class="bf-in-input-btn">
+                                    <svg fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+                                    <span>Test SNI</span>
+                                </button>
                             </div>
-                            <input id="inst-r-snis" type="text" name="reality_snis" value="auto" class="w-full px-3 py-2 rounded-xl font-mono text-xs">
                         </div>
                     </div>
                     <div class="grid grid-cols-2 md:grid-cols-4 gap-3">
@@ -157,39 +204,59 @@
                 </div>
             </div>
 
-            <button type="submit" class="px-6 py-2.5 rounded-xl bg-[#A8C7FA] hover:bg-[#8AB4F8] text-[#0F0F11] font-bold text-sm transition">Install &amp; Start 3X-UI</button>
+            <div class="flex justify-center pt-1">
+                <button type="submit" class="w-full sm:w-auto px-8 py-2.5 rounded-xl bg-[#A8C7FA] hover:bg-[#8AB4F8] text-[#0F0F11] font-bold text-sm transition text-center">Install &amp; Start 3X-UI</button>
+            </div>
         </form>
     </div>
 
-    <!-- Local-ISP Browser SNI Tester Modal -->
-    <div id="local-sni-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/80 backdrop-blur-sm p-4" onclick="closeLocalSniModal()">
-        <div class="bg-[#1C1C1E] border border-[#2C2C2E] rounded-2xl max-w-3xl w-full p-6 space-y-4 shadow-2xl" onclick="event.stopPropagation()">
-            <div class="flex items-center justify-between">
-                <div>
-                    <h3 class="text-base font-bold text-white">Local-ISP Reality SNI Tester (57 Verified SNIs)</h3>
-                    <p class="text-xs text-gray-400 mt-0.5">Probes SNIs directly from <strong class="text-gray-200">this phone/PC's internet</strong> across multiple rounds for accurate median ping &amp; stability. Turn VPN <strong class="text-[#FDE293]">OFF</strong> first.</p>
+    <!-- Local-ISP Reality SNI Tester Modal (Redesigned Clean Dropdown Bar + Interactive Checkboxes) -->
+    <div id="local-sni-modal" class="bf-modal-overlay hidden" onclick="closeLocalSniModal()">
+        <div class="material-card bf-modal-box max-w-2xl space-y-4" onclick="event.stopPropagation()">
+            <div class="flex items-center justify-between gap-3">
+                <div class="flex items-center gap-2 min-w-0">
+                    <h3 class="text-base font-extrabold truncate" style="color: var(--bf-text);">SNI Tester</h3>
+                    <button type="button" class="bf-info-tip" data-tip-title="Local-ISP SNI Tester (57 Verified SNIs)" data-tip="Probes global &amp; regional SNIs directly from this phone or PC's internet across multiple rounds for accurate median ping and stability. Turn your VPN OFF before testing, then check any SNIs you want to use." aria-label="Info about SNI Tester"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg></button>
                 </div>
-                <button type="button" onclick="closeLocalSniModal()" class="text-gray-400 hover:text-white text-xl leading-none px-2">&times;</button>
+                <button type="button" onclick="closeLocalSniModal()" class="bf-modal-close" aria-label="Close SNI Tester">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>
+                </button>
             </div>
-            <div id="local-sni-regions" class="flex flex-wrap gap-1.5"></div>
-            <div class="flex flex-wrap items-center gap-2.5">
-                <button type="button" id="local-sni-run-btn" onclick="runLocalSniTest()" class="px-4 py-2 rounded-xl bg-[#A8C7FA] hover:bg-[#8AB4F8] text-[#0F0F11] text-xs font-bold transition">Run Local ISP Test</button>
-                <label class="text-xs text-gray-400 inline-flex items-center gap-1.5">
-                    Rounds:
-                    <select id="local-sni-rounds" class="px-2.5 py-1.5 rounded-lg bg-[#141416] border border-[#2C2C2E] text-gray-200 text-xs font-mono">
-                        <option value="3">3x (Fast)</option>
-                        <option value="5" selected>5x (Accurate)</option>
-                        <option value="7">7x (Deep)</option>
-                    </select>
-                </label>
-                <button type="button" id="local-sni-apply-btn" onclick="applyTopLocalSnis()" class="hidden px-4 py-2 rounded-xl bg-[#81C995] hover:bg-[#6BB880] text-[#0F0F11] text-xs font-bold transition">Use Top Unblocked SNIs</button>
-                <span id="local-sni-status" class="text-xs text-gray-400"></span>
+
+            <div class="grid grid-cols-2 sm:grid-cols-[1fr_1fr_auto] gap-2.5 items-center">
+                <select id="local-sni-region" onchange="localSniActiveRegion = this.value" class="w-full px-3 py-2 rounded-xl text-xs font-semibold" aria-label="SNI Region"></select>
+                <select id="local-sni-rounds" class="w-full px-3 py-2 rounded-xl text-xs font-semibold" aria-label="Test Accuracy">
+                    <option value="3">Fast (3x)</option>
+                    <option value="5" selected>Accurate (5x)</option>
+                    <option value="7">Deep (7x)</option>
+                </select>
+                <button type="button" id="local-sni-run-btn" onclick="runLocalSniTest()" class="col-span-2 sm:col-span-1 w-full sm:w-auto px-5 py-2 rounded-xl bg-[#A8C7FA] hover:bg-[#8AB4F8] text-[#0F0F11] text-xs font-bold transition h-[38px] inline-flex items-center justify-center gap-1.5 whitespace-nowrap">
+                    <svg class="w-3.5 h-3.5" fill="currentColor" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
+                    <span>Run Test</span>
+                </button>
             </div>
-            <div id="local-sni-prog-wrap" class="hidden w-full h-1.5 bg-[#141416] rounded-full overflow-hidden">
-                <div id="local-sni-prog-bar" class="h-full bg-[#A8C7FA] transition-all duration-200" style="width:0%"></div>
+
+            <div id="local-sni-prog-wrap" class="hidden space-y-1.5">
+                <div class="flex items-center justify-between text-[11px] text-gray-400">
+                    <span id="local-sni-status">Ready</span>
+                    <span id="local-sni-pct" class="font-semibold">0%</span>
+                </div>
+                <div class="w-full h-1.5 bg-[#141416] rounded-full overflow-hidden">
+                    <div id="local-sni-prog-bar" class="h-full bg-[#38BDF8] transition-all duration-200" style="width:0%"></div>
+                </div>
             </div>
-            <div id="local-sni-results" class="max-h-80 overflow-y-auto divide-y divide-[#2C2C2E] border border-[#2C2C2E] rounded-xl bg-[#141416] text-xs">
-                <div class="p-4 text-center text-gray-500">Click "Run Local ISP Test" to benchmark 57 global &amp; regional SNIs across multiple rounds.</div>
+
+            <div id="local-sni-results" class="max-h-72 overflow-y-auto divide-y divide-[#2C2C2E] border border-[#2C2C2E] rounded-xl bg-[#141416] text-xs">
+                <div class="p-5 text-center text-gray-500">Pick a region and click <strong class="text-gray-300">Run Test</strong> to scan SNIs from your current network.</div>
+            </div>
+
+            <div id="local-sni-footer" class="hidden flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 pt-1">
+                <div class="flex items-center gap-2 justify-center sm:justify-start">
+                    <button type="button" onclick="localSniPickTop()" class="px-3 py-1.5 rounded-xl bg-[#1F1F24] hover:bg-[#2C2C32] border border-[#2C2C2E] text-xs font-semibold text-gray-300 transition">Select Top</button>
+                    <button type="button" onclick="localSniClearSelection()" class="px-3 py-1.5 rounded-xl bg-[#1F1F24] hover:bg-[#2C2C32] border border-[#2C2C2E] text-xs font-semibold text-gray-400 transition">Clear</button>
+                    <span id="local-sni-summary" class="text-[11px] text-gray-400 ml-1"></span>
+                </div>
+                <button type="button" id="local-sni-apply-btn" onclick="applyTopLocalSnis()" class="w-full sm:w-auto px-5 py-2 rounded-xl bg-[#81C995] hover:bg-[#6BB880] text-[#0F0F11] text-xs font-bold transition h-[38px] text-center whitespace-nowrap">Apply Selected (0)</button>
             </div>
         </div>
     </div>
@@ -198,7 +265,12 @@
 
 <script>
 function showXrayAlert(msg, ok) {
+    if (typeof window.bfToast === 'function') {
+        window.bfToast(msg, ok ? 'success' : 'error');
+        return;
+    }
     const el = document.getElementById('xray-alert');
+    if (!el) return;
     el.textContent = msg;
     el.className = ok
         ? 'px-4 py-3 rounded-xl text-sm font-medium bg-[#14331C] text-[#81C995] border border-[#1E4D2B]'
@@ -206,10 +278,27 @@ function showXrayAlert(msg, ok) {
     el.classList.remove('hidden');
 }
 
+function openXraySettingsModal() {
+    const m = document.getElementById('xray-settings-modal');
+    if (m) { m.classList.remove('hidden'); m.classList.add('flex'); }
+}
+
+function closeXraySettingsModal() {
+    const m = document.getElementById('xray-settings-modal');
+    if (m) { m.classList.add('hidden'); m.classList.remove('flex'); }
+}
+
+document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') {
+        closeXraySettingsModal();
+        closeLocalSniModal();
+    }
+});
+
 async function copyXrayUrl(url) {
     try {
         await navigator.clipboard.writeText(url);
-        showXrayAlert('3X-UI Panel URL copied to clipboard.', true);
+        showXrayAlert('3X-UI URL copied.', true);
     } catch (_) {}
 }
 
@@ -224,7 +313,7 @@ async function postXrayAction(payload) {
         showXrayAlert(data.error || data.message || 'Action failed.', false);
         return;
     }
-    showXrayAlert(data.message || 'Task started — streaming in Deployment Terminal below.', true);
+    showXrayAlert(data.message || 'Task started.', true);
     if (typeof forceOpenTerminal === 'function') forceOpenTerminal();
     if (typeof pollDeploymentTerminal === 'function') pollDeploymentTerminal();
 }
@@ -322,20 +411,18 @@ const LOCAL_SNI_POOL = [
 const LOCAL_SNI_REGIONS = ['All', 'Global', 'Germany', 'Finland', 'France', 'Netherlands', 'USA', 'Europe', 'Asia'];
 let localSniActiveRegion = 'All';
 let lastLocalSniRanked = [];
+const localSniSelected = new Set();
+let localSniRunning = false;
+let localSniAbort = false;
 
 function renderLocalSniRegions() {
-    const el = document.getElementById('local-sni-regions');
-    if (!el) return;
-    el.innerHTML = LOCAL_SNI_REGIONS.map(reg => {
+    const sel = document.getElementById('local-sni-region');
+    if (!sel) return;
+    sel.innerHTML = LOCAL_SNI_REGIONS.map(reg => {
         const cnt = reg === 'All' ? LOCAL_SNI_POOL.length : LOCAL_SNI_POOL.filter(s => s.region === reg).length;
-        const active = localSniActiveRegion === reg;
-        const cls = active
-            ? 'px-2.5 py-1 rounded-full text-[11px] font-bold bg-[#1A2B4C] text-[#A8C7FA] border border-[#3B5998] cursor-pointer'
-            : 'px-2.5 py-1 rounded-full text-[11px] font-bold bg-[#141416] text-gray-400 border border-[#2C2C2E] hover:text-gray-200 cursor-pointer';
-        return `<button type="button" onclick="setLocalSniRegion('${reg}')" class="${cls}">${reg} (${cnt})</button>`;
+        return `<option value="${reg}" ${localSniActiveRegion === reg ? 'selected' : ''}>${reg} (${cnt})</option>`;
     }).join('');
 }
-function setLocalSniRegion(reg) { localSniActiveRegion = reg; renderLocalSniRegions(); }
 
 function openLocalSniModal() {
     renderLocalSniRegions();
@@ -343,6 +430,7 @@ function openLocalSniModal() {
     if (m) { m.classList.remove('hidden'); m.classList.add('flex'); }
 }
 function closeLocalSniModal() {
+    localSniAbort = true;
     const m = document.getElementById('local-sni-modal');
     if (m) { m.classList.add('hidden'); m.classList.remove('flex'); }
 }
@@ -365,6 +453,7 @@ async function probeOneBrowserSni(host, rounds) {
     const samples = [];
     let fails = warm === null ? 1 : 0;
     for (let p = 0; p < rounds; p++) {
+        if (localSniAbort) break;
         const ms = await _singleLocalFetch(host, 2400, p);
         if (ms !== null) {
             samples.push(ms);
@@ -397,37 +486,111 @@ function pickDiverseLocalSnis(ranked, want) {
     }
     return picks;
 }
+function syncLocalSniSelectionUI() {
+    document.querySelectorAll('#local-sni-results [data-sni-host]').forEach(row => {
+        const checked = localSniSelected.has(row.dataset.sniHost);
+        row.classList.toggle('is-checked', checked);
+        row.classList.toggle('bg-[#38BDF8]/10', checked);
+    });
+    const applyBtn = document.getElementById('local-sni-apply-btn');
+    if (applyBtn) {
+        const n = localSniSelected.size;
+        applyBtn.textContent = `Apply Selected (${n})`;
+        applyBtn.disabled = n === 0;
+        applyBtn.classList.toggle('opacity-50', n === 0);
+    }
+}
+function toggleLocalSniHost(host) {
+    if (localSniSelected.has(host)) {
+        localSniSelected.delete(host);
+    } else {
+        if (localSniSelected.size >= 10) {
+            showXrayAlert('You can select up to 10 SNIs.', false);
+            return;
+        }
+        localSniSelected.add(host);
+    }
+    syncLocalSniSelectionUI();
+}
+function localSniPickTop() {
+    localSniSelected.clear();
+    const want = Math.max(1, Math.min(10, parseInt(document.getElementById('inst-r-count')?.value || '5', 10) || 5));
+    pickDiverseLocalSnis(lastLocalSniRanked, want).forEach(r => localSniSelected.add(r.host));
+    syncLocalSniSelectionUI();
+}
+function localSniClearSelection() {
+    localSniSelected.clear();
+    syncLocalSniSelectionUI();
+}
+function renderLocalSniResults() {
+    const box = document.getElementById('local-sni-results');
+    if (!box) return;
+    box.innerHTML = lastLocalSniRanked.map(r => {
+        const badge = !r.ok
+            ? '<span class="px-2 py-0.5 rounded-full bg-[#3B1A1A] text-[#F28B82] font-bold">Blocked</span>'
+            : `<span class="px-2 py-0.5 rounded-full ${r.passRate >= 0.8 ? 'bg-[#14331C] text-[#81C995]' : 'bg-[#332700] text-[#FDE293]'} font-bold">${r.medianMs}ms · ${r.okCount}/${r.rounds}</span>`;
+        const regBadge = `<span class="hidden sm:inline-flex px-2 py-0.5 rounded-full bg-[#202124] text-gray-300 border border-[#303134] text-[10px]">${r.region}</span>`;
+        return `<div data-sni-host="${r.host}" onclick="toggleLocalSniHost('${r.host}')" class="px-3.5 py-2.5 flex items-center justify-between gap-2.5 cursor-pointer select-none hover:bg-[#1F1F24]/80 transition">
+            <div class="flex items-center gap-2.5 min-w-0">
+                <span class="bf-check-box"><svg fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg></span>
+                <div class="min-w-0">
+                    <div class="font-bold text-gray-100 truncate">${r.name}</div>
+                    <div class="text-[11px] text-gray-400 truncate">${r.host}</div>
+                </div>
+            </div>
+            <div class="flex items-center gap-1.5 shrink-0">${regBadge}${badge}</div>
+        </div>`;
+    }).join('');
+    syncLocalSniSelectionUI();
+}
 async function runLocalSniTest() {
+    const btn = document.getElementById('local-sni-run-btn');
+    if (localSniRunning) {
+        localSniAbort = true;
+        return;
+    }
     const box = document.getElementById('local-sni-results');
     const st = document.getElementById('local-sni-status');
-    const btn = document.getElementById('local-sni-run-btn');
-    const applyBtn = document.getElementById('local-sni-apply-btn');
+    const pctEl = document.getElementById('local-sni-pct');
+    const footer = document.getElementById('local-sni-footer');
+    const summary = document.getElementById('local-sni-summary');
     const progWrap = document.getElementById('local-sni-prog-wrap');
     const progBar = document.getElementById('local-sni-prog-bar');
     const rounds = parseInt(document.getElementById('local-sni-rounds')?.value || '5', 10) || 5;
+    localSniActiveRegion = document.getElementById('local-sni-region')?.value || 'All';
     const pool = localSniActiveRegion === 'All' ? LOCAL_SNI_POOL : LOCAL_SNI_POOL.filter(s => s.region === localSniActiveRegion);
 
-    btn.disabled = true;
-    applyBtn.classList.add('hidden');
+    localSniRunning = true;
+    localSniAbort = false;
+    btn.className = 'col-span-2 sm:col-span-1 w-full sm:w-auto bf-btn-busy h-[38px] text-xs';
+    btn.innerHTML = '<span class="bf-busy-idle"><svg class="w-3.5 h-3.5 animate-spin" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="3.5"></circle><path class="opacity-85" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path></svg><span>Testing…</span><span class="bf-busy-touch-x">· ✕</span></span><span class="bf-busy-hover"><svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" viewBox="0 0 24 24"><path d="M18 6L6 18M6 6l12 12"/></svg><span>Stop</span></span>';
+    footer.classList.add('hidden');
     progWrap.classList.remove('hidden');
     progBar.style.width = '0%';
-    st.textContent = `Probing 0 / ${pool.length} SNIs (${rounds} rounds each)...`;
-    box.innerHTML = `<div class="p-4 text-center text-gray-400">Running ${rounds} measured probes (+1 warmup) per SNI from your local ISP...</div>`;
+    st.textContent = `Testing 0 / ${pool.length}`;
+    if (pctEl) pctEl.textContent = '0%';
+    box.innerHTML = `<div class="p-5 text-center text-gray-400">Testing ${pool.length} SNIs (${rounds} rounds each)…</div>`;
 
     const results = [];
     let cursor = 0, done = 0;
     async function worker() {
-        while (cursor < pool.length) {
+        while (cursor < pool.length && !localSniAbort) {
             const item = pool[cursor++];
             const r = await probeOneBrowserSni(item.host, rounds);
+            if (localSniAbort) break;
             results.push({ ...item, ...r });
             done++;
             const pct = Math.round((done / pool.length) * 100);
             progBar.style.width = `${pct}%`;
-            st.textContent = `Probing ${done} / ${pool.length} SNIs (${rounds} rounds — ${pct}%)...`;
+            st.textContent = `Testing ${done} / ${pool.length}`;
+            if (pctEl) pctEl.textContent = `${pct}%`;
         }
     }
     await Promise.all(Array.from({ length: Math.min(6, pool.length) }, () => worker()));
+
+    localSniRunning = false;
+    btn.className = 'col-span-2 sm:col-span-1 w-full sm:w-auto px-5 py-2 rounded-xl bg-[#A8C7FA] hover:bg-[#8AB4F8] text-[#0F0F11] text-xs font-bold transition h-[38px] inline-flex items-center justify-center gap-1.5 whitespace-nowrap';
+    btn.innerHTML = '<svg class="w-3.5 h-3.5" fill="currentColor" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg><span>Run Test</span>';
 
     results.sort((a, b) => {
         if (a.ok !== b.ok) return a.ok ? -1 : 1;
@@ -440,37 +603,25 @@ async function runLocalSniTest() {
     });
     lastLocalSniRanked = results;
 
-    box.innerHTML = results.map((r, i) => {
-        const badge = !r.ok
-            ? '<span class="px-2 py-0.5 rounded-full bg-[#3B1A1A] text-[#F28B82] font-bold">Blocked</span>'
-            : `<span class="px-2 py-0.5 rounded-full ${r.passRate >= 0.8 ? 'bg-[#14331C] text-[#81C995]' : 'bg-[#332700] text-[#FDE293]'} font-bold font-mono">${r.medianMs}ms · ${r.okCount}/${r.rounds} · ±${r.jitterMs}ms</span>`;
-        const pqBadge = r.pq
-            ? '<span class="px-2 py-0.5 rounded-full bg-[#1A2B4C] text-[#A8C7FA] text-[10px]">ML-DSA-65</span>'
-            : '<span class="px-2 py-0.5 rounded-full bg-[#2C2C2E] text-gray-400 text-[10px]">x25519</span>';
-        const regBadge = `<span class="px-2 py-0.5 rounded-full bg-[#202124] text-gray-300 border border-[#303134] text-[10px]">${r.region}</span>`;
-        return `<div class="px-4 py-2 flex items-center justify-between gap-2">
-            <div class="flex items-center gap-2 min-w-0">
-                <span class="text-gray-500 font-mono w-6">${i + 1}.</span>
-                <span class="font-bold text-gray-100 w-24 truncate">${r.name}</span>
-                <span class="font-mono text-gray-400 truncate">${r.host}:443</span>
-            </div>
-            <div class="flex items-center gap-1.5 shrink-0">${regBadge}${pqBadge}${badge}</div>
-        </div>`;
-    }).join('');
+    if (!results.length) {
+        st.textContent = 'Stopped';
+        box.innerHTML = '<div class="p-5 text-center text-gray-500">Test stopped before completing any probes.</div>';
+        return;
+    }
 
     const okList = results.filter(r => r.ok);
-    st.textContent = `${okList.length} / ${results.length} SNIs reachable (${rounds} rounds each).`;
+    st.textContent = `${okList.length} / ${results.length} reachable`;
+    if (pctEl) pctEl.textContent = localSniAbort ? 'Stopped' : 'Done';
+    if (summary) summary.textContent = `${okList.length} OK`;
+
+    localSniSelected.clear();
     const want = Math.max(1, Math.min(10, parseInt(document.getElementById('inst-r-count')?.value || '5', 10) || 5));
-    if (okList.length > 0) {
-        const picks = pickDiverseLocalSnis(results, want);
-        applyBtn.textContent = `Use Top ${picks.length} Diverse SNIs`;
-        applyBtn.classList.remove('hidden');
-    }
-    btn.disabled = false;
+    pickDiverseLocalSnis(results, want).forEach(r => localSniSelected.add(r.host));
+    renderLocalSniResults();
+    footer.classList.remove('hidden');
 }
 function applyTopLocalSnis() {
-    const want = Math.max(1, Math.min(10, parseInt(document.getElementById('inst-r-count')?.value || '5', 10) || 5));
-    const picks = pickDiverseLocalSnis(lastLocalSniRanked, want).map(r => `${r.host}:443`);
+    const picks = Array.from(localSniSelected).map(h => `${h}:443`);
     if (picks.length > 0) {
         document.getElementById('inst-r-snis').value = picks.join(',');
         document.getElementById('inst-r-count').value = picks.length;
