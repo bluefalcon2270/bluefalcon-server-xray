@@ -1,4 +1,4 @@
-"""Read-only 3X-UI SQLite inspector and safe metadata helpers for BlueFalcon Server Xray."""
+"""Read-only 3X-UI SQLite inspector and safe metadata helpers for BlueFalcon Xray Server."""
 
 from __future__ import annotations
 

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # ==============================================================================
-# BlueFalcon Server Xray — Unified Uninstaller
-# Version: v1.13
+# BlueFalcon Xray Server — Unified Uninstaller
+# Version: v1.14
 # Removes 3X-UI (x-ui), /opt/bluefalcon/xray & bf-xray without touching
 # any other BlueFalcon tools.
 # ==============================================================================
@@ -17,7 +17,7 @@ readonly RED='\033[0;31m'
 readonly BOLD_BLUE='\033[1;34m'
 readonly NC='\033[0m'
 
-XRAY_VERSION="v1.13"
+XRAY_VERSION="v1.14"
 [[ -f "${INSTALL_DIR}/VERSION" ]] && XRAY_VERSION="$(tr -d '[:space:]' < "${INSTALL_DIR}/VERSION")"
 
 has_tty() {
@@ -38,7 +38,7 @@ fi
 if [[ "${BF_NON_INTERACTIVE:-0}" != "1" ]] && has_tty; then
     clear
     echo -e "${BOLD_BLUE}==================================================${NC}"
-    echo -e "${BOLD_BLUE}          Uninstall Server Xray (${XRAY_VERSION})          ${NC}"
+    echo -e "${BOLD_BLUE}          Uninstall Xray Server (${XRAY_VERSION})          ${NC}"
     echo -e "${BOLD_BLUE}==================================================${NC}"
     echo ""
     echo -e "  Removes : 3X-UI (x-ui service & database),"
@@ -46,7 +46,7 @@ if [[ "${BF_NON_INTERACTIVE:-0}" != "1" ]] && has_tty; then
     echo -e "  Keeps   : All other BlueFalcon modules & SSL certs"
     echo ""
     ans=""
-    read -rp "Uninstall BlueFalcon Server Xray? [y/N]: " ans </dev/tty || true
+    read -rp "Uninstall BlueFalcon Xray Server? [y/N]: " ans </dev/tty || true
     case "${ans}" in
         [Yy]|[Yy][Ee][Ss]) ;;
         *) exit 0 ;;
@@ -64,4 +64,4 @@ if [[ "${BF_FROM_PANEL:-0}" != "1" ]] && command -v systemctl >/dev/null 2>&1 &&
     systemctl restart "${PANEL_SERVICE}" 2>/dev/null || true
 fi
 
-echo -e "\n${GREEN}[✔] BlueFalcon Server Xray uninstalled.${NC}\n"
+echo -e "\n${GREEN}[✔] BlueFalcon Xray Server uninstalled.${NC}\n"

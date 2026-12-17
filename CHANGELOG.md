@@ -1,6 +1,11 @@
 # Changelog
 
-All notable changes to **BlueFalcon Server Xray** are documented here.
+All notable changes to **BlueFalcon Xray Server** are documented here.
+
+## [v1.14] - 2026-12-17
+### Changed
+- **Right-Aligned `ⓘ` Info Icon (`panel_plugin/templates/xray.html`):** Moved the desktop hero details `ⓘ` icon to the right side of the info chips (`lg:order-last`) for suite-wide consistency.
+- **Project Rename:** Renamed project display name, repository slug, and links to **BlueFalcon Xray Server** (`bluefalcon-xray-server`).
 
 ## [v1.13] - 2026-12-17
 ### Changed
@@ -21,7 +26,7 @@ All notable changes to **BlueFalcon Server Xray** are documented here.
 
 ## [v1.9] - 2026-12-16
 ### Added
-- **AmneziaWG UDP Port-Conflict Guard (`core/ports.py`):** Checks `/opt/bluefalcon/amneziawg/data/amneziawg.db` so UDP port checks never collide with BlueFalcon Server AmneziaWG.
+- **AmneziaWG UDP Port-Conflict Guard (`core/ports.py`):** Checks `/opt/bluefalcon/amneziawg/data/amneziawg.db` so UDP port checks never collide with BlueFalcon AmneziaWG Server.
 
 ## [v1.8] - 2026-12-16
 ### Added
@@ -74,7 +79,7 @@ All notable changes to **BlueFalcon Server Xray** are documented here.
 
 ## [v1.1] - 2026-12-15
 ### Added
-- Standalone `BlueFalcon Server Xray` module (`/opt/bluefalcon/xray`, shortcut `bf-xray`) wrapping official upstream **3X-UI (MHSanaei)**.
+- Standalone `BlueFalcon Xray Server` module (`/opt/bluefalcon/xray`, shortcut `bf-xray`) wrapping official upstream **3X-UI (MHSanaei)**.
 - Upfront one-time configuration in `install.sh` (Port `2053`, Username `admin`, Password `admin`, Base Path `bluefalcon`, optional Domain SSL, and optional Default Inbounds toggle OFF by default).
 - Parallel TLS 1.3 + HTTP/2 latency benchmark (`core/sni_probe.py`) across the 10 Sanaei Reality SNI candidates with `www.amazon.com:443` fallback.
 - Local 3X-UI API provisioner (`core/provision.py`) for pre-tuned **Reality** (`VLESS + xtls-rprx-vision`, `x25519` + `mldsa65`, TCP `443`) and **Hysteria2** (native `hysteria` v2 + Salamander obfs, random free UDP port), bulk initial users (`User1..User5`, `100 GB`, `30d`), and `{{INBOUND}}` remark template.
@@ -84,4 +89,4 @@ All notable changes to **BlueFalcon Server Xray** are documented here.
 
 ## [v1.0] - 2026-12-15
 ### Added
-- Initial repository bootstrap for BlueFalcon Server Xray.
+- Initial repository bootstrap for BlueFalcon Xray Server.

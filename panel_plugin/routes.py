@@ -1,4 +1,4 @@
-"""Minimal drop-in Flask Blueprint (Launcher & Initializer) for BlueFalcon Server Xray (3X-UI)."""
+"""Minimal drop-in Flask Blueprint (Launcher & Initializer) for BlueFalcon Xray Server (3X-UI)."""
 
 from __future__ import annotations
 

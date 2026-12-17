@@ -1,1 +1,1 @@
-"""Core modules for BlueFalcon Server Xray (3X-UI wrapper)."""
+"""Core modules for BlueFalcon Xray Server (3X-UI wrapper)."""

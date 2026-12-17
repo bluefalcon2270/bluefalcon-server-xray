@@ -46,7 +46,7 @@ def detect_vps_location(timeout: float = 3.0) -> dict[str, str]:
         ("https://ipapi.co/json/", "ipapi"),
         ("http://ip-api.com/json/?fields=status,countryCode,country,city", "ip-api"),
     ]
-    headers = {"User-Agent": "BlueFalcon-Server-Xray/1.8", "Accept": "application/json"}
+    headers = {"User-Agent": "BlueFalcon-Xray-Server/1.8", "Accept": "application/json"}
 
     for url, kind in providers:
         try:

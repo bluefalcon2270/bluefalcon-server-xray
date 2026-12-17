@@ -1,19 +1,19 @@
 #!/usr/bin/env bash
 # ==============================================================================
-# BlueFalcon Server Xray — Unified Installer (3X-UI / MHSanaei)
-# Version: v1.13
+# BlueFalcon Xray Server — Unified Installer (3X-UI / MHSanaei)
+# Version: v1.14
 # Install Path: /opt/bluefalcon/xray
 # Global Shortcut: bf-xray
 # ==============================================================================
 
 set -uo pipefail
 
-readonly XRAY_REPO="https://github.com/bluefalcon2270/bluefalcon-server-xray.git"
-readonly XRAY_VERSION_URL="https://raw.githubusercontent.com/bluefalcon2270/bluefalcon-server-xray/main/VERSION"
+readonly XRAY_REPO="https://github.com/bluefalcon2270/bluefalcon-xray-server.git"
+readonly XRAY_VERSION_URL="https://raw.githubusercontent.com/bluefalcon2270/bluefalcon-xray-server/main/VERSION"
 readonly INSTALL_DIR="/opt/bluefalcon/xray"
 readonly BIN_CMD="/usr/local/bin/bf-xray"
 readonly PANEL_SERVICE="bluefalcon-panel"
-readonly FALLBACK_VERSION="v1.13"
+readonly FALLBACK_VERSION="v1.14"
 
 readonly GREEN='\033[0;32m'
 readonly RED='\033[0;31m'
@@ -82,7 +82,7 @@ check_tcp_port_conflict_pre() {
         local o_match
         o_match="$(python3 -c "import sqlite3,sys; c=sqlite3.connect('/opt/bluefalcon/openvpn/data/openvpn.db'); r=c.execute('SELECT protocol,port,is_installed FROM settings WHERE id=1').fetchone(); print('1' if (r and r[2]==1 and str(r[0]).lower()=='tcp' and str(r[1])==sys.argv[1]) else '0')" "${port}" 2>/dev/null || echo '0')"
         if [[ "${o_match}" == "1" ]]; then
-            echo "Port ${port}/tcp is already in use by BlueFalcon Server OpenVPN."
+            echo "Port ${port}/tcp is already in use by BlueFalcon OpenVPN Server."
             return 1
         fi
     fi
@@ -127,6 +127,7 @@ sync_repo() {
     mkdir -p /opt/bluefalcon
     if [[ -d "${INSTALL_DIR}/.git" ]]; then
         echo -e "${CYAN}[*]${NC} Updating ${INSTALL_DIR}..."
+        git -C "${INSTALL_DIR}" remote set-url origin "${XRAY_REPO}" 2>/dev/null || true
         git -C "${INSTALL_DIR}" fetch --all --prune
         git -C "${INSTALL_DIR}" reset --hard origin/main
     else
@@ -162,7 +163,7 @@ collect_xray_config() {
     local ver="$1"
     clear
     echo -e "${BOLD_BLUE}==================================================${NC}"
-    echo -e "${BOLD_BLUE}         🦅 BlueFalcon Server Xray (${ver})         ${NC}"
+    echo -e "${BOLD_BLUE}         🦅 BlueFalcon Xray Server (${ver})         ${NC}"
     echo -e "${BOLD_BLUE}==================================================${NC}"
     echo ""
     echo -e "  ${DIM}Configure 3X-UI once — installation runs automatically after.${NC}"
@@ -310,7 +311,7 @@ main() {
                 "${BF_XRAY_GB:-100}" \
                 "${BF_XRAY_DAYS:-30}" || return $?
         fi
-        echo -e "${GREEN}[✔]${NC} BlueFalcon Server Xray ($(get_local_version)) ready. Command: ${CYAN}bf-xray${NC}"
+        echo -e "${GREEN}[✔]${NC} BlueFalcon Xray Server ($(get_local_version)) ready. Command: ${CYAN}bf-xray${NC}"
         return 0
     fi
 
@@ -325,7 +326,7 @@ main() {
         # Case 1B: Newer version available
         clear
         echo -e "${BOLD_BLUE}==================================================${NC}"
-        echo -e "${BOLD_BLUE}         🦅 BlueFalcon Server Xray (${local_ver:-unknown})         ${NC}"
+        echo -e "${BOLD_BLUE}         🦅 BlueFalcon Xray Server (${local_ver:-unknown})         ${NC}"
         echo -e "${BOLD_BLUE}==================================================${NC}"
         echo ""
         echo -e "  Status          : ${GREEN}Already installed${NC}"
@@ -334,7 +335,7 @@ main() {
         echo ""
 
         local upd=""
-        read_tty "Update BlueFalcon Server Xray to ${latest_ver}? [Y/n]: " upd
+        read_tty "Update BlueFalcon Xray Server to ${latest_ver}? [Y/n]: " upd
         case "${upd:-Y}" in
             [Nn]*)
                 launch_cli
@@ -345,7 +346,7 @@ main() {
         # Case 1A: Fresh unified install (module + 3X-UI engine)
         clear
         echo -e "${BOLD_BLUE}==================================================${NC}"
-        echo -e "${BOLD_BLUE}         🦅 BlueFalcon Server Xray (${latest_ver})         ${NC}"
+        echo -e "${BOLD_BLUE}         🦅 BlueFalcon Xray Server (${latest_ver})         ${NC}"
         echo -e "${BOLD_BLUE}==================================================${NC}"
         echo ""
         echo -e "  3X-UI (MHSanaei) Xray Core Manager (Reality & Hysteria2)"
@@ -354,7 +355,7 @@ main() {
         echo ""
 
         local ans=""
-        read_tty "Install BlueFalcon Server Xray (${latest_ver})? [Y/n]: " ans
+        read_tty "Install BlueFalcon Xray Server (${latest_ver})? [Y/n]: " ans
         case "${ans:-Y}" in
             [Nn]*)
                 echo -e "\nCancelled."
@@ -380,7 +381,7 @@ main() {
             "${CFG_PREFIX}" "${CFG_COUNT}" "${CFG_GB}" "${CFG_DAYS}" || true
     fi
 
-    echo -e "\n${GREEN}[✔]${NC} BlueFalcon Server Xray ($(get_local_version)) ready! Use '${CYAN}bf-xray${NC}' anytime."
+    echo -e "\n${GREEN}[✔]${NC} BlueFalcon Xray Server ($(get_local_version)) ready! Use '${CYAN}bf-xray${NC}' anytime."
     sleep 1
     launch_cli
 }

@@ -1,4 +1,4 @@
-"""Unit and BlueFalcon Web Panel integration tests for BlueFalcon Server Xray."""
+"""Unit and BlueFalcon Web Panel integration tests for BlueFalcon Xray Server."""
 
 from __future__ import annotations
 

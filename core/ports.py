@@ -1,4 +1,4 @@
-"""Cross-tool TCP/UDP port conflict detection and random free UDP port selection for BlueFalcon Server Xray."""
+"""Cross-tool TCP/UDP port conflict detection and random free UDP port selection for BlueFalcon Xray Server."""
 
 from __future__ import annotations
 
@@ -91,7 +91,7 @@ def check_port_conflict(
             and str(ovpn_row[0]).lower() == "tcp"
             and int(ovpn_row[1]) == int(port)
         ):
-            return f"Port {port}/tcp is already in use by BlueFalcon Server OpenVPN."
+            return f"Port {port}/tcp is already in use by BlueFalcon OpenVPN Server."
 
         if xui_db.is_file():
             try:
@@ -122,14 +122,14 @@ def check_port_conflict(
             "SELECT port, is_installed FROM settings WHERE id = 1",
         )
         if wg_row and int(wg_row[1]) == 1 and int(wg_row[0]) == int(port):
-            return f"Port {port}/udp is already in use by BlueFalcon Server WireGuard."
+            return f"Port {port}/udp is already in use by BlueFalcon WireGuard Server."
 
         awg_row = _read_sqlite_single(
             modules_root / "amneziawg" / "data" / "amneziawg.db",
             "SELECT port, is_installed FROM settings WHERE id = 1",
         )
         if awg_row and int(awg_row[1]) == 1 and int(awg_row[0]) == int(port):
-            return f"Port {port}/udp is already in use by BlueFalcon Server AmneziaWG."
+            return f"Port {port}/udp is already in use by BlueFalcon AmneziaWG Server."
 
         ovpn_row = _read_sqlite_single(
             modules_root / "openvpn" / "data" / "openvpn.db",
@@ -141,7 +141,7 @@ def check_port_conflict(
             and str(ovpn_row[0]).lower() == "udp"
             and int(ovpn_row[1]) == int(port)
         ):
-            return f"Port {port}/udp is already in use by BlueFalcon Server OpenVPN."
+            return f"Port {port}/udp is already in use by BlueFalcon OpenVPN Server."
 
         if xui_db.is_file():
             try:

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # ==============================================================================
-# BlueFalcon Server Xray — Standalone CLI (bf-xray)
-# Version: v1.13
+# BlueFalcon Xray Server — Standalone CLI (bf-xray)
+# Version: v1.14
 # Install Path: /opt/bluefalcon/xray
 # Global Shortcut: bf-xray
 # ==============================================================================
@@ -11,12 +11,12 @@ set -uo pipefail
 SCRIPT_DIR="$(cd "$(dirname "$(readlink -f "$0")")" && pwd)"
 readonly SCRIPT_DIR
 readonly INSTALL_DIR="/opt/bluefalcon/xray"
-readonly XRAY_VERSION_URL="https://raw.githubusercontent.com/bluefalcon2270/bluefalcon-server-xray/main/VERSION"
+readonly XRAY_VERSION_URL="https://raw.githubusercontent.com/bluefalcon2270/bluefalcon-xray-server/main/VERSION"
 
 if [[ -f "${SCRIPT_DIR}/VERSION" ]]; then
     XRAY_VERSION="$(tr -d '[:space:]' < "${SCRIPT_DIR}/VERSION")"
 else
-    XRAY_VERSION="v1.13"
+    XRAY_VERSION="v1.14"
 fi
 readonly XRAY_VERSION
 
@@ -252,7 +252,7 @@ menu_update_xray() {
     latest_ver="${latest_ver:-${XRAY_VERSION}}"
 
     echo -e "${BOLD_BLUE}==================================================${NC}"
-    echo -e "${BOLD_BLUE}         🦅 BlueFalcon Server Xray (${XRAY_VERSION})         ${NC}"
+    echo -e "${BOLD_BLUE}         🦅 BlueFalcon Xray Server (${XRAY_VERSION})         ${NC}"
     echo -e "${BOLD_BLUE}==================================================${NC}"
     echo ""
     echo -e "  Module Version  : ${BOLD}${XRAY_VERSION}${NC} (Latest: ${CYAN}${latest_ver}${NC})"
@@ -285,7 +285,7 @@ menu_update_xray() {
 }
 
 show_help() {
-    echo "BlueFalcon Server Xray (${XRAY_VERSION})"
+    echo "BlueFalcon Xray Server (${XRAY_VERSION})"
     echo ""
     echo "Usage: bf-xray [command]"
     echo ""
@@ -299,7 +299,7 @@ show_help() {
 show_main_menu() {
     clear
     echo -e "${BOLD_BLUE}==================================================${NC}"
-    echo -e "${BOLD_BLUE}         🦅 BlueFalcon Server Xray (${XRAY_VERSION})         ${NC}"
+    echo -e "${BOLD_BLUE}         🦅 BlueFalcon Xray Server (${XRAY_VERSION})         ${NC}"
     echo -e "${BOLD_BLUE}==================================================${NC}"
     echo ""
     print_status_block
@@ -313,7 +313,7 @@ show_main_menu() {
     echo -e "  ${CYAN}5.${NC} Open Native 3X-UI Menu (x-ui)"
     echo -e "  ${CYAN}6.${NC} View Service Logs"
     echo -e "  ${CYAN}7.${NC} Update Xray / 3X-UI"
-    echo -e "  ${CYAN}8.${NC} Uninstall Server Xray"
+    echo -e "  ${CYAN}8.${NC} Uninstall Xray Server"
     echo -e "  ${CYAN}0.${NC} Exit"
     echo ""
 }
@@ -321,7 +321,7 @@ show_main_menu() {
 main() {
     case "${1:-}" in
         version|-v|--version)
-            echo "BlueFalcon Server Xray ${XRAY_VERSION}"
+            echo "BlueFalcon Xray Server ${XRAY_VERSION}"
             exit 0
             ;;
         help|-h|--help)
@@ -331,7 +331,7 @@ main() {
         status)
             echo ""
             echo -e "${BOLD_BLUE}==================================================${NC}"
-            echo -e "${BOLD_BLUE}         🦅 BlueFalcon Server Xray (${XRAY_VERSION})         ${NC}"
+            echo -e "${BOLD_BLUE}         🦅 BlueFalcon Xray Server (${XRAY_VERSION})         ${NC}"
             echo -e "${BOLD_BLUE}==================================================${NC}"
             echo ""
             print_status_block

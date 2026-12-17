@@ -1,6 +1,6 @@
-# 🦅 BlueFalcon Server Xray
+# 🦅 BlueFalcon Xray Server
 
-![Version](https://img.shields.io/badge/Version-v1.13-007AFF?style=flat-square)
+![Version](https://img.shields.io/badge/Version-v1.14-007AFF?style=flat-square)
 ![Platform](https://img.shields.io/badge/Platform-Ubuntu%20%7C%20Debian-orange?style=flat-square)
 ![Engine](https://img.shields.io/badge/Engine-3X--UI%20(MHSanaei)-34A853?style=flat-square)
 [![Part of BlueFalcon Server Suite](https://img.shields.io/badge/Part%20of-BlueFalcon%20Server%20Suite-1A2B4C?style=flat-square)](https://github.com/bluefalcon2270/bluefalcon-server-suite)
@@ -13,7 +13,7 @@ Standalone **3X-UI (MHSanaei)** Xray Core installer, CLI controller (`bf-xray`),
 ## ⚡ Quick Install
 
 ```bash
-bash <(curl -fsSL https://raw.githubusercontent.com/bluefalcon2270/bluefalcon-server-xray/main/install.sh)
+bash <(curl -fsSL https://raw.githubusercontent.com/bluefalcon2270/bluefalcon-xray-server/main/install.sh)
 ```
 
 After installation, manage 3X-UI anytime via:
@@ -22,7 +22,7 @@ After installation, manage 3X-UI anytime via:
 bf-xray
 ```
 
-Or install directly from the **BlueFalcon Web Panel** (`+ Add Module` → **Server Xray**) or **BlueFalcon Server Suite Hub** (`bf`).
+Or install directly from the **BlueFalcon Web Panel** (`+ Add Module` → **Xray Server**) or **BlueFalcon Server Suite Hub** (`bf`).
 
 ---
 
