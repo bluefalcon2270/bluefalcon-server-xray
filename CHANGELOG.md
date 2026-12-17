@@ -2,6 +2,10 @@
 
 All notable changes to **BlueFalcon Server Xray** are documented here.
 
+## [v1.11] - 2026-12-17
+### Added
+- **Hide/Show Password Eye Icon (`panel_plugin/templates/xray.html`):** Enabled the panel-wide inside-box hide/show password eye toggle on the 3X-UI password input.
+
 ## [v1.10] - 2026-12-17
 ### Changed
 - **Short Header Title (`panel_plugin/templates/xray.html`):** Shortened panel header title from `Xray (3X-UI)` to `Xray` for consistency across the suite.
