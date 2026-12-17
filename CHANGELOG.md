@@ -2,6 +2,10 @@
 
 All notable changes to **BlueFalcon Server Xray** are documented here.
 
+## [v1.10] - 2026-12-17
+### Changed
+- **Short Header Title (`panel_plugin/templates/xray.html`):** Shortened panel header title from `Xray (3X-UI)` to `Xray` for consistency across the suite.
+
 ## [v1.9] - 2026-12-16
 ### Added
 - **AmneziaWG UDP Port-Conflict Guard (`core/ports.py`):** Checks `/opt/bluefalcon/amneziawg/data/amneziawg.db` so UDP port checks never collide with BlueFalcon Server AmneziaWG.
