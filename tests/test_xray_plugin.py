@@ -11,7 +11,7 @@ from pathlib import Path
 import pytest
 
 XRAY_REPO = Path(__file__).resolve().parent.parent
-PANEL_REPO = XRAY_REPO.parent / "15- BlueFalcon Server Panel"
+PANEL_REPO = XRAY_REPO.parent / "Panel"
 
 sys.path.insert(0, str(XRAY_REPO))
 
@@ -307,7 +307,7 @@ def test_manifest_and_panel_mount(tmp_path: Path, monkeypatch):
     assert manifest["icon"] == "globe"
 
     if not PANEL_REPO.is_dir():
-        pytest.skip("Sibling 15- BlueFalcon Server Panel repo not found.")
+        pytest.skip("Sibling Panel repo not found.")
 
     monkeypatch.setenv("BF_XRAY_DISABLE_PROBE", "1")
     sys.path.insert(0, str(PANEL_REPO))

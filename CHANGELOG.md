@@ -2,6 +2,10 @@
 
 All notable changes to **BlueFalcon Xray Server** are documented here.
 
+## [v1.15] - 2026-12-17
+### Changed
+- **Local Workspace Layout:** Updated `.agents/AGENTS.md` and `tests/test_xray_plugin.py` sibling `Panel` path to match `d:\Dev\Github\BlueFalcon\10- Server Suite\`.
+
 ## [v1.14] - 2026-12-17
 ### Changed
 - **Right-Aligned `ⓘ` Info Icon (`panel_plugin/templates/xray.html`):** Moved the desktop hero details `ⓘ` icon to the right side of the info chips (`lg:order-last`) for suite-wide consistency.

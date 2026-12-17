@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # ==============================================================================
 # BlueFalcon Xray Server — Unified Installer (3X-UI / MHSanaei)
-# Version: v1.14
+# Version: v1.15
 # Install Path: /opt/bluefalcon/xray
 # Global Shortcut: bf-xray
 # ==============================================================================
@@ -13,7 +13,7 @@ readonly XRAY_VERSION_URL="https://raw.githubusercontent.com/bluefalcon2270/blue
 readonly INSTALL_DIR="/opt/bluefalcon/xray"
 readonly BIN_CMD="/usr/local/bin/bf-xray"
 readonly PANEL_SERVICE="bluefalcon-panel"
-readonly FALLBACK_VERSION="v1.14"
+readonly FALLBACK_VERSION="v1.15"
 
 readonly GREEN='\033[0;32m'
 readonly RED='\033[0;31m'
