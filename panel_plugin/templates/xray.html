@@ -14,7 +14,7 @@
                 <div class="bf-card-head-row lg:w-auto">
                     <div class="flex items-center gap-2">
                         <span class="text-xs font-bold uppercase tracking-wider text-gray-400 lg:hidden">Xray Core</span>
-                        <button type="button" class="bf-info-tip" data-tip-title="3X-UI (MHSanaei) Details" data-tip="Engine: 3X-UI (MHSanaei) · Xray {{ xray.xray_version }}&#10;Protocol: {% if xray.ssl_enabled %}HTTPS SSL{% if xray.domain %} ({{ xray.domain }}){% endif %}{% else %}HTTP{% endif %}&#10;Tip: Manage inbounds, clients &amp; subscriptions inside 3X-UI Panel or run bf-xray via SSH." aria-label="Xray server details"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg></button>
+                        <button type="button" class="bf-info-tip" data-tip-title="3X-UI (MHSanaei) Details" data-tip="Engine: 3X-UI (MHSanaei) · Xray {{ xray.xray_version }}&#10;Protocol: {% if xray.ssl_enabled %}HTTPS SSL{% if xray.domain %} ({{ xray.domain }}){% endif %}{% else %}HTTP{% endif %}&#10;Tip: Manage inbounds, users &amp; subscriptions inside 3X-UI Panel or run bf-xray via SSH." aria-label="Xray server details"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg></button>
                     </div>
                 </div>
                 <div class="bf-meta-strip">
@@ -31,7 +31,7 @@
                         <span class="bf-meta-v">{{ xray.inbound_count }}</span>
                     </span>
                     <span class="bf-meta-chip">
-                        <span class="bf-meta-k">Clients</span>
+                        <span class="bf-meta-k">Users</span>
                         <span class="bf-meta-v">{{ xray.client_count }}</span>
                     </span>
                 </div>
@@ -66,7 +66,7 @@
         <div class="flex flex-wrap items-center justify-between gap-2.5">
             <div class="flex items-center gap-2 min-w-0">
                 <h3 class="text-sm font-bold text-white">3X-UI Panel</h3>
-                <button type="button" class="bf-info-tip" data-tip-title="3X-UI Panel Access" data-tip="Open the native 3X-UI (MHSanaei) dashboard to manage VLESS/Reality inbounds, clients, traffic quotas, and subscription links." aria-label="Info about 3X-UI Panel"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg></button>
+                <button type="button" class="bf-info-tip" data-tip-title="3X-UI Panel Access" data-tip="Open the native 3X-UI (MHSanaei) dashboard to manage VLESS/Reality inbounds, users, traffic quotas, and subscription links." aria-label="Info about 3X-UI Panel"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg></button>
             </div>
             <span class="px-2.5 py-1 rounded-full text-[11px] font-bold {% if xray.ssl_enabled %}bg-[#14331C] text-[#81C995]{% else %}bg-[#1F1F24] text-gray-300 border border-[#2C2C2E]{% endif %}">
                 {% if xray.ssl_enabled %}HTTPS SSL{% if xray.domain %} · {{ xray.domain }}{% endif %}{% else %}HTTP{% endif %}

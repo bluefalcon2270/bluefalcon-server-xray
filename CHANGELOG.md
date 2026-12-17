@@ -2,6 +2,10 @@
 
 All notable changes to **BlueFalcon Server Xray** are documented here.
 
+## [v1.13] - 2026-12-17
+### Changed
+- **Consistent `Users` Terminology (`panel_plugin/templates/xray.html`):** Updated the top hero chip and info tooltips from `Clients` to `Users` to match OpenVPN, WireGuard, AmneziaWG, and BlueFalcon Server Panel.
+
 ## [v1.12] - 2026-12-17
 ### Changed
 - **Unified Apple Liquid Glass Hero & Panel Access Cards (`panel_plugin/templates/xray.html`):** Replaced the legacy blue gradient box with the suite-wide clean hierarchy: Top Hero Card (`Port`, `Base Path`, `Inbounds`, `Clients` + `ⓘ` Engine/SSL Details popover → living green/red `Running`/`Stopped` hover-morphing toggle button + `⚙` Settings popup with `Update 3X-UI` and Danger Zone `Remove 3X-UI`), followed by a dedicated **3X-UI Panel** access card (`Access URL`, `Copy URL`, `Open 3X-UI Panel ↗`).
