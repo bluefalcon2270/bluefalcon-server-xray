@@ -375,3 +375,19 @@ def test_manifest_and_panel_mount(tmp_path: Path, monkeypatch):
     bad_port = client.post("/xray/api/action", json={"action": "install", "port": 2020, "base_path": "bluefalcon"})
     assert bad_port.status_code == 409
     assert "BlueFalcon Web Panel" in bad_port.get_json()["error"]
+
+
+def test_smart_reality_ports_and_snis_parsers():
+    from core.provision import _parse_custom_snis, parse_reality_ports
+
+    assert parse_reality_ports("443") == [443]
+    assert parse_reality_ports("443, 8443 2053; 443 | 9000\n99999 abc") == [443, 8443, 2053, 9000]
+    assert parse_reality_ports("auto") == []
+    assert parse_reality_ports("") == []
+
+    assert _parse_custom_snis("https://www.google.com/search, yahoo.com  cloudflare.com:8443;WWW.GOOGLE.COM") == [
+        "www.google.com:443",
+        "yahoo.com:443",
+        "cloudflare.com:8443",
+    ]
+    assert _parse_custom_snis("auto") == []

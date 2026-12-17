@@ -456,12 +456,34 @@ def _pick_unique_tcp_port(preferred: int | None, used_ports: set[int]) -> int:
     return pick_random_free_tcp_port()
 
 
+def parse_reality_ports(raw: str | int | None) -> list[int]:
+    """Parse one or more TCP ports separated by commas, spaces, semicolons, pipes, or newlines."""
+    if raw is None:
+        return []
+    text = str(raw).strip()
+    if not text or text.lower() in {"auto", "random"}:
+        return []
+    out: list[int] = []
+    seen: set[int] = set()
+    for part in re.split(r"[\s,;|]+", text):
+        tok = part.strip()
+        if not tok or tok.lower() in {"auto", "random"}:
+            continue
+        if tok.isdigit():
+            pv = int(tok)
+            if 1 <= pv <= 65535 and pv not in seen:
+                seen.add(pv)
+                out.append(pv)
+    return out
+
+
 def _parse_custom_snis(raw_csv: str) -> list[str]:
+    """Parse one or more SNI targets separated by commas, spaces, semicolons, pipes, or newlines."""
     out: list[str] = []
     seen: set[str] = set()
-    for part in raw_csv.split(","):
-        tok = part.strip()
-        if not tok:
+    for part in re.split(r"[\s,;|]+", raw_csv or ""):
+        tok = re.sub(r"^https?://", "", part.strip(), flags=re.IGNORECASE).split("/", 1)[0].strip()
+        if not tok or tok.lower() == "auto":
             continue
         if ":" not in tok:
             tok = f"{tok}:443"
@@ -479,7 +501,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--username", default="admin")
     parser.add_argument("--password", default="admin")
     parser.add_argument("--reality-count", type=int, default=5)
-    parser.add_argument("--reality-port", type=int, default=443)
+    parser.add_argument("--reality-port", type=str, default="443")
     parser.add_argument("--reality-snis", default="auto")
     parser.add_argument("--prefix", default="User")
     parser.add_argument("--count", type=int, default=5)
@@ -554,7 +576,7 @@ def main(argv: list[str] | None = None) -> int:
             t_key = str(r.get("target") or "").strip().lower()
             if t_key:
                 scanned_map[t_key] = r
-        for tok in custom_list[:10]:
+        for tok in custom_list[:want_inbounds]:
             row = scanned_map.get(tok.lower())
             if row:
                 targets_to_create.append(row)
@@ -569,10 +591,38 @@ def main(argv: list[str] | None = None) -> int:
                         "feasible": True,
                     }
                 )
+        # Auto-fill remaining slots if the user provided fewer SNIs than want_inbounds
+        if len(targets_to_create) < want_inbounds:
+            needed = want_inbounds - len(targets_to_create)
+            existing_hosts = {
+                str(e.get("host") or str(e.get("target") or "").split(":")[0]).strip().lower()
+                for e in targets_to_create
+            }
+            scan_pool = build_scan_pool_for_country(geo.get("country_code", ""), max_targets=20)
+            print(f"[*] Auto-filling {needed} remaining Reality SNI(s) from scan pool...")
+            fill_rows = scan_reality_via_xui(opener, root, auth_headers, targets_csv=",".join(scan_pool))
+            if not fill_rows:
+                fill_rows = benchmark_snis(candidates=scan_pool)
+            picked = select_top_diverse_snis(
+                fill_rows, count=want_inbounds + len(targets_to_create), prefer_pq_cert_bytes=True
+            )
+            for cand in picked:
+                if len(targets_to_create) >= want_inbounds:
+                    break
+                ch = str(cand.get("host") or str(cand.get("target") or "").split(":")[0]).strip().lower()
+                if ch and ch not in existing_hosts:
+                    existing_hosts.add(ch)
+                    targets_to_create.append(cand)
 
     created_inbound_ids: list[int] = []
     created_labels: list[str] = []
+    preferred_ports = parse_reality_ports(args.reality_port)
     used_ports: set[int] = set()
+    if xui_st.get("port"):
+        try:
+            used_ports.add(int(xui_st["port"]))
+        except (TypeError, ValueError):
+            pass
     used_remarks: set[str] = set()
 
     for idx, entry in enumerate(targets_to_create, 1):
@@ -596,9 +646,11 @@ def main(argv: list[str] | None = None) -> int:
             suffix += 1
         used_remarks.add(remark.lower())
 
-        # Inbound #1 uses primary port (default 443); #2..#N use random free TCP ports
-        preferred_port = args.reality_port if idx == 1 else None
+        # Assign user-supplied ports in order; remaining (or busy) inbounds get random free TCP ports
+        preferred_port = preferred_ports[idx - 1] if (idx - 1) < len(preferred_ports) else None
         port = _pick_unique_tcp_port(preferred_port, used_ports)
+        if preferred_port is not None and port != preferred_port:
+            print(f"[!] Requested TCP port {preferred_port} unavailable — assigned random free port {port}.")
 
         keys = _generate_reality_keys()
         if not keys["private_key"] or not keys["public_key"]:

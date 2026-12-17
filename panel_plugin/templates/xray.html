@@ -169,13 +169,19 @@
                             <input id="inst-r-count" type="number" name="reality_count" value="5" min="1" max="10" class="w-full px-3 py-2 rounded-xl font-mono text-xs">
                         </div>
                         <div>
-                            <label class="block text-[11px] text-gray-400 mb-1">Primary Port (#1)</label>
-                            <input type="number" name="reality_port" value="443" min="1" max="65535" class="w-full px-3 py-2 rounded-xl font-mono text-xs">
+                            <div class="flex items-center gap-1 mb-1">
+                                <label class="block text-[11px] text-gray-400">Ports</label>
+                                <button type="button" class="bf-info-tip" data-tip-title="Reality Inbound Ports" data-tip="Enter one or more TCP ports in order separated by commas or spaces (e.g. 443, 8443 2053). Remaining inbounds get random free ports; any busy port falls back to a free one. Leave blank or type auto for random ports." aria-label="Info about Reality ports"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg></button>
+                            </div>
+                            <input type="text" name="reality_port" value="443" placeholder="443, 8443 or auto" class="w-full px-3 py-2 rounded-xl font-mono text-xs">
                         </div>
                         <div class="md:col-span-2">
-                            <label class="block text-[11px] text-gray-400 mb-1">Reality SNIs</label>
+                            <div class="flex items-center gap-1 mb-1">
+                                <label class="block text-[11px] text-gray-400">Reality SNIs</label>
+                                <button type="button" class="bf-info-tip" data-tip-title="Reality SNIs" data-tip="Leave as auto to scan the best SNIs, or enter domains separated by commas or spaces (https:// and paths are cleaned automatically). If you enter fewer SNIs than Reality Count, the rest are filled automatically." aria-label="Info about Reality SNIs"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg></button>
+                            </div>
                             <div class="bf-in-input-wrap">
-                                <input id="inst-r-snis" type="text" name="reality_snis" value="auto" class="w-full px-3 py-2 rounded-xl font-mono text-xs">
+                                <input id="inst-r-snis" type="text" name="reality_snis" value="auto" placeholder="auto or sni1, sni2 ..." class="w-full px-3 py-2 rounded-xl font-mono text-xs">
                                 <button type="button" onclick="openLocalSniModal()" class="bf-in-input-btn">
                                     <svg fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
                                     <span>Test SNI</span>
@@ -340,7 +346,7 @@ function submitXrayInstall(ev) {
         domain: f.domain.value,
         create_inbounds: createInb,
         reality_count: f.reality_count.value || 5,
-        reality_port: f.reality_port.value || 443,
+        reality_port: (f.reality_port.value || '').trim() || '443',
         reality_snis: f.reality_snis.value || 'auto',
         prefix: f.prefix.value || 'User',
         count: f.count.value || 5,

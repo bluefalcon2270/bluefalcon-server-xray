@@ -109,13 +109,37 @@ def create_blueprint(app: Flask) -> Blueprint:
                 return jsonify({"ok": False, "error": "Reality inbound count must be between 1 and 10."}), 400
 
             r_port_raw = str(payload.get("reality_port") or "443").strip()
-            try:
-                r_port = int(r_port_raw)
-                if not (1 <= r_port <= 65535):
-                    raise ValueError
-            except ValueError:
-                r_port = 443
-            r_snis = str(payload.get("reality_snis") or "auto").strip() or "auto"
+            if r_port_raw.lower() in {"", "auto", "random"}:
+                r_port = "auto"
+            else:
+                parsed_ports: list[str] = []
+                seen_ports: set[int] = set()
+                for tok in re.split(r"[\s,;|]+", r_port_raw):
+                    tok = tok.strip()
+                    if not tok or tok.lower() in {"auto", "random"}:
+                        continue
+                    if not tok.isdigit() or not (1 <= int(tok) <= 65535):
+                        return jsonify({"ok": False, "error": f"Invalid Reality TCP port '{tok}'. Use numbers 1–65535 separated by commas or spaces."}), 400
+                    pv = int(tok)
+                    if pv not in seen_ports:
+                        seen_ports.add(pv)
+                        parsed_ports.append(str(pv))
+                r_port = ",".join(parsed_ports) if parsed_ports else "auto"
+
+            r_snis_raw = str(payload.get("reality_snis") or "auto").strip()
+            if r_snis_raw.lower() in {"", "auto"}:
+                r_snis = "auto"
+            else:
+                parsed_snis: list[str] = []
+                seen_snis: set[str] = set()
+                for tok in re.split(r"[\s,;|]+", r_snis_raw):
+                    tok = re.sub(r"^https?://", "", tok.strip(), flags=re.IGNORECASE).split("/", 1)[0].strip()
+                    if not tok or tok.lower() == "auto":
+                        continue
+                    if tok.lower() not in seen_snis:
+                        seen_snis.add(tok.lower())
+                        parsed_snis.append(tok)
+                r_snis = ",".join(parsed_snis) if parsed_snis else "auto"
 
             prefix = str(payload.get("prefix") or "User").strip() or "User"
             if not _PREFIX_RE.match(prefix):
