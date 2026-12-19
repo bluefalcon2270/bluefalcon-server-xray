@@ -11,7 +11,7 @@ from pathlib import Path
 import pytest
 
 XRAY_REPO = Path(__file__).resolve().parent.parent
-PANEL_REPO = XRAY_REPO.parent / "Panel"
+PANEL_REPO = XRAY_REPO.parent / "Suite"
 
 sys.path.insert(0, str(XRAY_REPO))
 

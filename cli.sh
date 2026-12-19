@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # ==============================================================================
 # BlueFalcon Xray Server — Standalone CLI (bf-xray)
-# Version: v1.16
+# Version: v1.17
 # Install Path: /opt/bluefalcon/xray
 # Global Shortcut: bf-xray
 # ==============================================================================
@@ -16,7 +16,7 @@ readonly XRAY_VERSION_URL="https://raw.githubusercontent.com/bluefalcon2270/blue
 if [[ -f "${SCRIPT_DIR}/VERSION" ]]; then
     XRAY_VERSION="$(tr -d '[:space:]' < "${SCRIPT_DIR}/VERSION")"
 else
-    XRAY_VERSION="v1.16"
+    XRAY_VERSION="v1.17"
 fi
 readonly XRAY_VERSION
 

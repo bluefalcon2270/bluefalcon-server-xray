@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # ==============================================================================
 # BlueFalcon Xray Server — Unified Installer (3X-UI / MHSanaei)
-# Version: v1.16
+# Version: v1.17
 # Install Path: /opt/bluefalcon/xray
 # Global Shortcut: bf-xray
 # ==============================================================================
@@ -13,7 +13,7 @@ readonly XRAY_VERSION_URL="https://raw.githubusercontent.com/bluefalcon2270/blue
 readonly INSTALL_DIR="/opt/bluefalcon/xray"
 readonly BIN_CMD="/usr/local/bin/bf-xray"
 readonly PANEL_SERVICE="bluefalcon-panel"
-readonly FALLBACK_VERSION="v1.16"
+readonly FALLBACK_VERSION="v1.17"
 
 readonly GREEN='\033[0;32m'
 readonly RED='\033[0;31m'
@@ -70,9 +70,12 @@ get_local_version() {
 
 check_tcp_port_conflict_pre() {
     local port="$1"
-    if [[ -f /opt/bluefalcon/panel/data/panel.db ]] && command -v python3 >/dev/null 2>&1; then
+    local panel_db=""
+    [[ -f /opt/bluefalcon/suite/data/panel.db ]] && panel_db="/opt/bluefalcon/suite/data/panel.db"
+    [[ -z "${panel_db}" && -f /opt/bluefalcon/panel/data/panel.db ]] && panel_db="/opt/bluefalcon/panel/data/panel.db"
+    if [[ -n "${panel_db}" ]] && command -v python3 >/dev/null 2>&1; then
         local p_match
-        p_match="$(python3 -c "import sqlite3,sys; c=sqlite3.connect('/opt/bluefalcon/panel/data/panel.db'); r=c.execute(\"SELECT value FROM settings WHERE key='panel_port'\").fetchone(); print('1' if (r and str(r[0])==sys.argv[1]) else '0')" "${port}" 2>/dev/null || echo '0')"
+        p_match="$(python3 -c "import sqlite3,sys; c=sqlite3.connect(sys.argv[1]); r=c.execute(\"SELECT value FROM settings WHERE key='panel_port'\").fetchone(); print('1' if (r and str(r[0])==sys.argv[2]) else '0')" "${panel_db}" "${port}" 2>/dev/null || echo '0')"
         if [[ "${p_match}" == "1" ]]; then
             echo "Port ${port}/tcp is already in use by BlueFalcon Web Panel."
             return 1

@@ -1,6 +1,6 @@
 # 🦅 BlueFalcon Xray Server
 
-![Version](https://img.shields.io/badge/Version-v1.16-007AFF?style=flat-square)
+![Version](https://img.shields.io/badge/Version-v1.17-007AFF?style=flat-square)
 ![Platform](https://img.shields.io/badge/Platform-Ubuntu%20%7C%20Debian-orange?style=flat-square)
 ![Engine](https://img.shields.io/badge/Engine-3X--UI%20(MHSanaei)-34A853?style=flat-square)
 [![Part of BlueFalcon Server Suite](https://img.shields.io/badge/Part%20of-BlueFalcon%20Server%20Suite-1A2B4C?style=flat-square)](https://github.com/bluefalcon2270/bluefalcon-server-suite)
@@ -35,7 +35,7 @@ Or install directly from the **BlueFalcon Web Panel** (`+ Add Module` → **Xray
   - **Hysteria2 (`hysteria` v2 + Salamander Obfs)** — Random free UDP port (`10000–60000`) verified against WireGuard, OpenVPN & live sockets, `alpn=h3`, using your Let's Encrypt cert or an auto-generated self-signed EC certificate.
   - **Bulk Initial Users** — Creates `User1..User5` (customizable prefix, count, `100 GB` traffic, `30d` expiry) across enabled inbounds with clean `{{INBOUND}}` remark template (`Reality` / `Hysteria2`).
 - **Isolated Domain SSL** — Optional Let's Encrypt certificate via `acme.sh` applied strictly to **3X-UI Panel + Hysteria2** (keeps BlueFalcon Panel and sibling modules isolated).
-- **Drop-In Web Panel Plugin** — Mounts a native **Xray** tab in BlueFalcon Server Panel with live status, WARP-safe Access URL, `Open 3X-UI Panel ↗`, read-only Inbounds table from `/etc/x-ui/x-ui.db`, Port/Path/Credentials/SSL controls, Live SNI Benchmark, and 1-click preset inbound creation.
+- **Drop-In Web Panel Plugin** — Mounts a native **Xray** tab in BlueFalcon Server Suite Web Panel with live status, WARP-safe Access URL, `Open 3X-UI Panel ↗`, read-only Inbounds table from `/etc/x-ui/x-ui.db`, Port/Path/Credentials/SSL controls, Live SNI Benchmark, and 1-click preset inbound creation.
 - **Cross-Tool Port & UFW Protection** — Verifies ports against SSH, BlueFalcon Web Panel, OpenVPN, WireGuard, and active sockets.
 
 ---

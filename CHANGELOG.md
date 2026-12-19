@@ -2,6 +2,10 @@
 
 All notable changes to **BlueFalcon Xray Server** are documented here.
 
+## [v1.17] - 2026-12-19
+### Changed
+- **Unified Server Suite Compatibility:** Updated Web Panel DB port-conflict lookup (`install.sh`) and test imports to use the unified **BlueFalcon Server Suite v10.0** (`/opt/bluefalcon/suite`, with `/opt/bluefalcon/panel` fallback).
+
 ## [v1.16] - 2026-12-18
 ### Added
 - **Smart Multi-Port & Multi-SNI Provisioning (`core/provision.py`, `panel_plugin/routes.py`, `panel_plugin/templates/xray.html`):** Added `parse_reality_ports()` and enhanced `_parse_custom_snis()` to accept comma, space, semicolon, pipe, or newline separators, strip accidental `http(s)://` prefixes and trailing paths, deduplicate entries, assign ports in order (falling back to random free ports for remaining or busy slots while avoiding the 3X-UI panel port), and auto-fill remaining SNIs from the scan pool when fewer SNIs than `Reality Count` are provided.
